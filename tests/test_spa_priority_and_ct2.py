@@ -2,7 +2,8 @@
 
 Priority mode: V1.39 lists holding 1044 as R. A SPA3000TL-BL read 0 / 1 / 0 as Load
 First / Battery First / Load First were set in Shine, so the SPA profile marks it RW and
-gets a disabled-by-default select. A Modbus write is untested, and every other profile
+gets a disabled-by-default select. The same unit later accepted FC06 writes of 1 and 0,
+read back independently; one earlier write of 1 did not persist. Every other profile
 keeps 1044 read-only. 1044 is a stored setting, so the select reads it first and does not
 send a value it already holds (#504: Growatt support's guidance is 5-10 writes a day).
 

@@ -966,9 +966,12 @@ Seen on two MOD TL3-X with holding 2 = `65535`
 
 **Priority Mode.** The protocol lists holding 1044 as read-only. On a SPA3000TL-BL it read
 `0`, `1`, `0` while Load First, Battery First and Load First were set in Shine, so it shows the
-mode in force ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)). Changing it
-over Modbus has **not been confirmed yet**, which is why the select starts disabled. Enable it
-under the inverter device's entity settings. Battery First and Grid First only act inside an
+mode in force ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)). The same unit
+then accepted Modbus writes of Battery First and Load First, and each one read back correctly.
+The select still starts disabled, for two reasons. One earlier Battery First write did not
+stick, and nobody knows why yet. Nobody has yet watched the inverter run in a mode that was set
+over Modbus. Enable it under the inverter device's entity settings. If a write does not stick,
+the log shows a warning that the value reverted. Battery First and Grid First only act inside an
 enabled time window for that mode.
 
 1044 is a stored setting. Selecting the mode the inverter is already in sends nothing: the

@@ -463,7 +463,7 @@
 | 1036 | --- | --- | --- | --- |
 | 1037 | bCTMode | Use the CTMode to Choose RFCT \ Cable CT\METER | W |
 | 1038 | CTAdjust | CTAdjust enable | W |
-| 1044 | Priority | ForceChrEn/ForceD ischrEn Load first/bat first /grid first | R. A SPA3000TL-BL read 0/1/0 as Load/Battery/Load First were set in Shine (#510); a Modbus write is unconfirmed |
+| 1044 | Priority | ForceChrEn/ForceD ischrEn Load first/bat first /grid first | R. A SPA3000TL-BL read 0/1/0 as Load/Battery/Load First were set in Shine (#510); FC06 writes of 1 and 0 then read back (one earlier write of 1 did not persist) |
 | 1045 | Reserve |  |  |
 | 1046 | Reserve |  |  |
 | 1047 | AgingTestS tep Cmd | Command for aging test |  |

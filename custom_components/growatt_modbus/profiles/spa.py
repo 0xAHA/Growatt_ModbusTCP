@@ -249,11 +249,12 @@ SPA_3000_6000_TL_BL = {
             'onoff_readback': True},
 
         # V1.39 marks 1044 R. SPA2 (#510) read 0 / 1 / 0 as Load First / Battery First /
-        # Load First were set in Shine, so the register reflects the mode in force. Marked
-        # RW here so the (disabled-by-default) Priority Mode select is offered; a direct
-        # Modbus write has not been reported yet.
+        # Load First were set in Shine, so the register reflects the mode in force. On
+        # 2026-11-28 SPA2 accepted FC06 writes of 1 and 0, each read back independently; an
+        # earlier write of 1 did not persist, cause unknown. Marked RW so the
+        # (disabled-by-default) Priority Mode select is offered.
         1044: {'name': 'priority_mode', 'scale': 1, 'unit': '', 'access': 'RW',
-               'desc': 'Priority mode: read-back confirmed (#510), Modbus write untested',
+               'desc': 'Priority mode: read-back and FC06 write confirmed on SPA2 (#510)',
                'values': {0: 'Load First', 1: 'Battery First', 2: 'Grid First'}},
     },
 }

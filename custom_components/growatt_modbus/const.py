@@ -935,10 +935,12 @@ WRITABLE_REGISTERS = {
         'desc': 'Priority mode — hardware-confirmed on MIN TL-XH (Issue #311)'
     },
     # SPA holding 1044 (#510). V1.39 lists it as R; on a SPA3000TL-BL it read back 0 / 1 / 0
-    # as Load First / Battery First / Load First were set in Shine. A write over Modbus is
-    # untested, so the select is disabled by default and offered on SPA only - every other
-    # profile keeps 1044 read-only. Battery First and Grid First only act inside an enabled
-    # time window of that mode.
+    # as Load First / Battery First / Load First were set in Shine. On 2026-11-28 the same
+    # unit accepted FC06 writes of 1 and 0, each read back independently. An earlier write of
+    # 1 did not persist (cause unknown), and the inverter's behaviour under a written mode has
+    # not been observed, so the select stays disabled by default. Offered on SPA only - every
+    # other profile keeps 1044 read-only. Battery First and Grid First only act inside an
+    # enabled time window of that mode.
     #
     # Read before write: an unchanged value is not sent, since 1044 is a stored setting and
     # Growatt support's guidance is 5-10 writes a day (#504).
@@ -953,7 +955,7 @@ WRITABLE_REGISTERS = {
         'only_profiles': ['SPA_3000_6000_TL_BL'],
         'disabled_by_default': True,
         'skip_unchanged': True,
-        'desc': 'Priority mode (holding 1044) - read-back confirmed on SPA (#510), write untested',
+        'desc': 'Priority mode (holding 1044) - write read back on SPA (#510), effect not yet observed',
     },
     'batt_first_charge_power_rate': {
         'register': 3047,
