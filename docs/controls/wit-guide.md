@@ -472,7 +472,9 @@ The inverter enforces its own SOC limits (registers 30404/30405). Your automatio
     30405 did not change with it
     ([#509](https://github.com/0xAHA/Growatt_ModbusTCP/issues/509)). The VPP document
     names 30405 the *online* discharge cut-off and has a separate load-priority one
-    (30406). Whether PV surplus still charges the battery while 952 holds discharge
+    (30406). A MOD 8KTL3-XH with 30405 at 100 % also cycled between 98 and 100 %
+    overnight rather than holding
+    ([#504](https://github.com/0xAHA/Growatt_ModbusTCP/issues/504)). Whether PV surplus still charges the battery while 952 holds discharge
     back is not yet measured. Like 30405, 952 is a setting to change when a period
     starts and ends, not on a timer.
 

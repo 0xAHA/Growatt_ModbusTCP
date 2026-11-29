@@ -397,6 +397,14 @@ document, and the V2.05 document still says only that stored registers are not f
 high-frequency writing. An automation that changes a stored register on a timer, rather
 than a handful of times a day, is outside what anyone has said is safe.
 
+The same owner tried support's route for one night: 30405 = 100 % after charging to
+100 %. It did not hold the SOC. The battery discharged to 99 % for about six minutes, went
+into standby, then woke and discharged to 98 %. About six hours later it charged back to
+100 % and began discharging again. 30405 at 100 % gave a cycle between 98 and 100 %, not
+a hold. A WIT showed the same in Load First
+([#509](https://github.com/0xAHA/Growatt_ModbusTCP/issues/509)), so it has now been seen
+on two families. The 30409/30216 method above remains the one that has held for a week.
+
 ---
 
 ## Input Registers (87 registers)
