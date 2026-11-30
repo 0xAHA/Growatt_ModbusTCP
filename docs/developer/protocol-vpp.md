@@ -401,7 +401,10 @@ The same owner tried support's route for one night: 30405 = 100 % after charging
 100 %. It did not hold the SOC. The battery discharged to 99 % for about six minutes, went
 into standby, then woke and discharged to 98 %. About six hours later it charged back to
 100 % and began discharging again. 30405 at 100 % gave a cycle between 98 and 100 %, not
-a hold. A WIT showed the same in Load First
+a hold. Conditions that night: 30100 = 1 throughout; 30407 = 1 while charging, then set to
+0 together with 30405 = 100 at 100 % SOC; 30410 = 1 and 30216 = 80 left in place. The
+recharge to 100 % was from the grid. What triggered it after six hours, rather than at
+98 %, is not documented. A WIT showed the same in Load First
 ([#509](https://github.com/0xAHA/Growatt_ModbusTCP/issues/509)), so it has now been seen
 on two families. The 30409/30216 method above remains the one that has held for a week.
 
