@@ -1765,6 +1765,23 @@ def device_registry_changes(current: dict, info: dict) -> dict:
             if info.get(key) and current.get(key) != info[key]}
 
 
+def registry_device_by_identifier(registry, identifier: tuple, config_entry_id: str):
+    """Our device in the registry, looked up without the deprecated call (#513).
+
+    `DeviceRegistry.async_get_device(identifiers=...)` warns from HA 2026.8 and stops
+    working in 2027.8: identifiers are now unique only per config entry. Its replacement,
+    `async_get_device_by_identifier(identifier, config_entry_id)`, arrived in 2026.8.
+
+    We declare no minimum HA version, so the method is chosen by `getattr` and the old
+    call stays as the fallback for cores before 2026.8. Selecting on presence, not on a
+    trial call, keeps the deprecated path untouched on any core that has the new one.
+    """
+    lookup = getattr(registry, "async_get_device_by_identifier", None)
+    if lookup is not None:
+        return lookup(identifier, config_entry_id)
+    return registry.async_get_device(identifiers={identifier})  # HA < 2026.8
+
+
 def battery_power_scale_from_store(stored, profile_key: str):
     """(scale, reason) for a stored battery power scale.
 

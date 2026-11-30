@@ -56,3 +56,48 @@ def test_a_blank_23_27_falls_back_to_the_3000_range():
     body = _function("_read_device_identification")
     fallback = body.index("fallback = self._read_holding(3000, 15)")
     assert body.index("if not serial_found:") < fallback
+
+
+# --- #513: the registry lookup avoids the call HA removes in 2027.8 -----------------------
+
+class _ModernRegistry:
+    """HA 2026.8+: the old call still exists but warns, and raises from 2027.8."""
+
+    def __init__(self):
+        self.calls = []
+
+    def async_get_device_by_identifier(self, identifier, config_entry_id):
+        self.calls.append((identifier, config_entry_id))
+        return "device"
+
+    def async_get_device(self, identifiers=None, connections=None):
+        raise AssertionError("deprecated async_get_device called on a core that has the replacement")
+
+
+class _LegacyRegistry:
+    """HA before 2026.8: only the old call exists."""
+
+    def __init__(self):
+        self.calls = []
+
+    def async_get_device(self, identifiers=None, connections=None):
+        self.calls.append(identifiers)
+        return "device"
+
+
+def test_a_current_core_is_asked_by_identifier_and_config_entry():
+    registry = _ModernRegistry()
+    assert _const.registry_device_by_identifier(registry, ("growatt_modbus", "e1_inverter"), "e1") == "device"
+    assert registry.calls == [(("growatt_modbus", "e1_inverter"), "e1")]
+
+
+def test_an_older_core_still_finds_the_device():
+    registry = _LegacyRegistry()
+    assert _const.registry_device_by_identifier(registry, ("growatt_modbus", "e1_inverter"), "e1") == "device"
+    assert registry.calls == [{("growatt_modbus", "e1_inverter")}]
+
+
+def test_the_coordinator_never_calls_the_deprecated_lookup_directly():
+    sync = _function("_async_sync_device_registry")
+    assert "registry_device_by_identifier(" in sync
+    assert ".async_get_device(" not in sync

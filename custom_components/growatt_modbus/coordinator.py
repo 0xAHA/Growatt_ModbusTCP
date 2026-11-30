@@ -19,6 +19,7 @@ from .const import (
     tou_legacy_writes_locked,
     decode_bcu_version,
     device_registry_changes,
+    registry_device_by_identifier,
     DEVICE_REGISTRY_FIELDS,
     battery_power_scale_into_payload,
     DOMAIN,
@@ -2600,7 +2601,9 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
             # The Battery device carries the battery's own firmware (#486).
             for device_type in (DEVICE_TYPE_INVERTER, DEVICE_TYPE_BATTERY):
                 info = self.get_device_info(device_type)
-                device = registry.async_get_device(identifiers=info["identifiers"])
+                (identifier,) = info["identifiers"]
+                device = registry_device_by_identifier(
+                    registry, identifier, self.entry.entry_id)
                 if device is None:
                     continue
                 current = {key: getattr(device, key, None) for key in DEVICE_REGISTRY_FIELDS}
