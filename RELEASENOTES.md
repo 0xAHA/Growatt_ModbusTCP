@@ -4,6 +4,33 @@
 
 ---
 
+## v2.0.8-b5
+
+Pull requests: #496, #497 (thanks @l4m4re). Issues: #489, #510
+
+- **New (MIN TL-XH, first generation): four battery settings from the Growatt portal** (#489, #496).
+  Discharge Power Rate (3036), Off-grid Battery Discharge Stop SOC (3037), Max Charge Power
+  From Grid (3311, up to 10 kW) and Grid Charge Stopped SOC (3312). Mapped from portal changes
+  and confirmed by writes from Home Assistant on a MIN 6000TL-XH.
+- **Renamed (MIN TL-XH): Off-Grid Discharge Stop SOC (30475) is now "Off-Grid Discharge Stop SOC
+  (VPP)"**, so it can't be confused with the new 3037 control. Its entity ID does not change.
+  Whether 3037 and 30475 are one setting or two is not yet known.
+- **Fix: decimal number controls could write one step low.** For example, 1.2 kW was sent as 1.1 kW,
+  because the value was truncated rather than rounded. This applied to every control with a
+  0.1 step, including the export limit.
+- **Scanner: complete vendor blocks and a transport retry** (#497). Every scan now reads holding
+  and input 875-999 and 1125-1249, and WIT/WIS input 8000-8139. **Scan Full Vendor Blocks** adds
+  the complete VPP blocks, including reserved words. A block that loses the connection is retried
+  once.
+- **Scanner: two opt-in firmware options** (#497). The ZABA22 firmware-discovered ranges, and the
+  102-register diagnostic scan, which writes a separate CSV. Both are off by default, read only, and
+  skipped in OffGrid mode. So far they have been run on one MIN 6000TL-XH only.
+- SPA TL-BL: a Modbus write to Priority Mode (1044) is now confirmed on one SPA3000TL-BL
+  (#510). The select stays disabled by default until the inverter has been seen acting on a mode
+  set this way.
+
+---
+
 ## v2.0.8-b4
 
 Issues: #510
