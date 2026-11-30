@@ -43,6 +43,9 @@ def _methods():
     funcs = [n for n in klass.body
              if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in wanted]
     assert {f.name for f in funcs} == wanted
+    # Module-level helper the write path calls.
+    funcs += [n for n in tree.body
+              if isinstance(n, ast.FunctionDef) and n.name == "_raw_value_from_display"]
     for f in funcs:
         f.decorator_list = []
     ns = {"_LOGGER": logging.getLogger("test"), "HomeAssistantError": _HomeAssistantError,
