@@ -269,30 +269,31 @@ installed number and does not change when a module sleeps
 
 ---
 
-!!! warning "SPH-TL3: AC Voltage R/S/T are line-to-line, not phase voltages"
-    On the SPH-TL3 profiles the registers the protocol labels as phase voltage return
-    **line-to-line** voltage - about 400 V on a 230/400 V supply, not 230 V. Two
-    SPH 10000TL3 BH-UP owners have confirmed it, and one settled it directly by reading
-    those registers against the VPP registers documented as line voltage, seconds apart:
+!!! note "SPH-TL3: line voltages only, no phase voltage or per-phase power"
+    On the SPH-TL3 profiles, the registers the protocol labels as phase voltage return
+    **line-to-line** voltage: about 400 V on a 230/400 V supply, not 230 V. Three
+    SPH 10000TL3 BH-UP owners have seen this. One owner read those registers against the
+    VPP registers documented as line voltage, seconds apart:
 
     ```
-    38  ac_voltage_r   404.1 V      31106 (L1-L2)   404.0 V
-    42  ac_voltage_s   408.0 V      31107 (L2-L3)   407.7 V
-    46  ac_voltage_t   390.4 V      31108 (L3-L1)   390.5 V
+    38  (Vac1)   404.1 V      31106 (L1-L2)   404.0 V
+    42  (Vac2)   408.0 V      31107 (L2-L3)   407.7 V
+    46  (Vac3)   390.4 V      31108 (L3-L1)   390.5 V
     ```
 
-    **The three per-phase AC Power entities are not readings.** On both inverters the S and
-    T power registers are empty, so this integration computes all three from voltage times
-    current - and because the voltage is line-to-line, they come out about √3 too high. The
-    inverter fills only the R register, which holds total output rather than a per-phase
-    value.
+    So from v2.0.8 these profiles publish those values only as **AC Voltage RS / ST / TR**.
+    **AC Voltage R / S / T** and the three per-phase **AC Power** entities are removed, and
+    Home Assistant deletes them on the next restart. The per-phase powers were never
+    readings: the inverter leaves the S and T power registers empty, so they were
+    calculated from the line voltage and came out about √3 too high. **AC Power** (the
+    total) and the three **AC Current** entities are unchanged.
 
-    They are left as they are for now: dividing by √3 would invent a phase voltage that is
-    only correct on a perfectly balanced supply. **For per-phase voltage, use a meter** -
-    the figures in the Growatt portal come from one. From v2.0.4-b15 the same values are
-    also published, correctly labelled, as AC Voltage RS/ST/TR
+    The integration does not estimate phase voltage, because dividing by √3 is only exact
+    on a perfectly balanced supply. **For per-phase voltage, use a meter.** The figures in
+    the Growatt portal come from one
     ([#442](https://github.com/0xAHA/Growatt_ModbusTCP/issues/442),
-    [#447](https://github.com/0xAHA/Growatt_ModbusTCP/issues/447)).
+    [#447](https://github.com/0xAHA/Growatt_ModbusTCP/issues/447),
+    [#514](https://github.com/0xAHA/Growatt_ModbusTCP/issues/514)).
 
 ---
 

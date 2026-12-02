@@ -800,15 +800,15 @@ sleep both disabled. Which change caused that is not established.
 | 35 | Pac H | AC output power (high) | 0.1W | 32-bit pair with reg 36 |
 | 36 | Pac L | AC output power (low) | 0.1W | |
 | 37 | Fac | Grid frequency | 0.01Hz | |
-| 38 | Vac1 | R-phase / single-phase grid voltage | 0.1V | |
+| 38 | Vac1 | R-phase / single-phase grid voltage | 0.1V | SPH-TL3: carries R-S line voltage ([#447](https://github.com/0xAHA/Growatt_ModbusTCP/issues/447), [#514](https://github.com/0xAHA/Growatt_ModbusTCP/issues/514)) |
 | 39 | Iac1 | R-phase / single-phase grid output current | 0.1A | |
 | 40 | Pac1 H | R-phase grid output apparent power (high) | 0.1VA | 32-bit pair with reg 41 |
 | 41 | Pac1 L | R-phase grid output apparent power (low) | 0.1VA | |
-| 42 | Vac2 | S-phase grid voltage | 0.1V | Three-phase only |
+| 42 | Vac2 | S-phase grid voltage | 0.1V | Three-phase only. SPH-TL3: carries S-T line voltage |
 | 43 | Iac2 | S-phase grid output current | 0.1A | Three-phase only |
 | 44 | Pac2 H | S-phase grid output power (high) | 0.1VA | 32-bit pair with reg 45 |
 | 45 | Pac2 L | S-phase grid output power (low) | 0.1VA | |
-| 46 | Vac3 | T-phase grid voltage | 0.1V | Three-phase only |
+| 46 | Vac3 | T-phase grid voltage | 0.1V | Three-phase only. SPH-TL3: carries T-R line voltage |
 | 47 | Iac3 | T-phase grid output current | 0.1A | Three-phase only |
 | 48 | Pac3 H | T-phase grid output power (high) | 0.1VA | 32-bit pair with reg 49 |
 | 49 | Pac3 L | T-phase grid output power (low) | 0.1VA | |

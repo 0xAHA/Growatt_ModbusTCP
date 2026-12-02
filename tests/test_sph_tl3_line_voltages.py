@@ -1,4 +1,4 @@
-"""SPH-TL3 AC Voltage RS/ST/TR get a real source on V2.01, and none on legacy (#447).
+"""SPH-TL3 AC Voltage RS/ST/TR: VPP 31106-31108 on V2.01, input 38/42/46 on legacy (#447, #514).
 
 The read path fills ac_voltage_rs/st/tr from registers named line_voltage_rs/st/tr. Neither
 SPH-TL3 profile had any, so all three sensors published their 0.0 default for ever. An
@@ -8,7 +8,9 @@ phase.
 His register scan answered where the values live. On the V2.01 map, VPP 31106-31108 read
 3964 / 3971 / 3966 - the three line voltages, as the VPP input table documents them. The
 V1.39 addresses for the same quantity, input 50-52, read 0.0 on his unit and on a second
-owner's (#442), both on live grids, so they are not an alternative.
+owner's (#442), both on live grids, so they are not an alternative. The legacy map takes
+them from 38/42/46 instead, which V1.39 calls phase voltage but which carry line voltage on
+this firmware (#514 decided it, on a third unit).
 
 The same scan showed the V2.01 map's old entries at 31100-31103 were mapped against the
 table: 31100/31101 read 0/55417 (5541.7 W of active power, not a voltage) and frequency sat
@@ -74,26 +76,47 @@ def test_v201_keeps_the_line_voltage_sensors():
 
 
 # ---------------------------------------------------------------------------
-# Legacy: no source, so no sensors
+# Legacy: 38/42/46 are the source (#514)
 # ---------------------------------------------------------------------------
 
-def test_legacy_map_has_nothing_to_fill_them():
+@pytest.mark.parametrize("line,address,expected", [
+    ("rs", 38, 395.9),
+    ("st", 42, 394.8),
+    ("tr", 46, 396.6),
+])
+def test_legacy_line_voltages_come_from_38_42_46(line, address, expected):
+    """Without the VPP range these are the only line-voltage source. On #447 they read the
+    same values as 31106/31107/31108 at the same instant, each against its own pair."""
     client = _client(LEGACY_MAP)
-    for line in ("rs", "st", "tr"):
-        assert client._find_register_by_name(f"line_voltage_{line}") is None
+    addr = client._find_register_by_name(f"line_voltage_{line}")
+    assert addr == address
+
+    data = _gm.GrowattData()
+    client._set_from_register(data, f"ac_voltage_{line}", addr)
+    assert getattr(data, f"ac_voltage_{line}") == pytest.approx(expected)
 
 
-def test_legacy_drops_the_line_voltage_sensors():
-    """Otherwise they are created from THREE_PHASE_SENSORS and publish 0.0 V for ever."""
+def test_legacy_offers_the_line_voltage_sensors():
     sensors = _dp.INVERTER_PROFILES["sph_tl3_3000_10000"]["sensors"]
-    assert not (set(LINE_VOLTAGES) & sensors)
+    assert set(LINE_VOLTAGES) <= sensors
 
 
-def test_legacy_keeps_the_phase_voltages():
-    """Only the line voltages had no source. The phase voltages are a separate question
-    (see the note on registers 38-49) and must not be caught by this removal."""
-    sensors = _dp.INVERTER_PROFILES["sph_tl3_3000_10000"]["sensors"]
-    assert {"ac_voltage_r", "ac_voltage_s", "ac_voltage_t", "ac_frequency"} <= sensors
+@pytest.mark.parametrize("profile", ["sph_tl3_3000_10000", "sph_tl3_3000_10000_v201"])
+def test_no_sph_tl3_profile_offers_phase_voltage_or_phase_power(profile):
+    """38/42/46 carry line voltage on this firmware (#442, #447, #514), and the per-phase
+    powers were V x I from them, about sqrt(3) high. Leaving a key in the sensor set would
+    also stop setup's cleanup removing the entity already registered."""
+    sensors = _dp.INVERTER_PROFILES[profile]["sensors"]
+    assert not (_dp.SPH_TL3_NO_PHASE_SENSORS & sensors)
+    assert {"ac_current_r", "ac_current_s", "ac_current_t", "ac_frequency"} <= sensors
+
+
+def test_spa_tl3_sharing_the_v201_map_keeps_its_phase_voltages():
+    """Nothing has been measured on an SPA-TL3; it keeps what it had."""
+    client = _client(V201_MAP)
+    sensors = _dp.INVERTER_PROFILES["spa_tl3_4000_10000_v201"]["sensors"]
+    assert {"ac_voltage_r", "ac_voltage_s", "ac_voltage_t"} <= sensors
+    assert [client._find_register_by_name(f"ac_voltage_{p}") for p in "rst"] == [38, 42, 46]
 
 
 # ---------------------------------------------------------------------------

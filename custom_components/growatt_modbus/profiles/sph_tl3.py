@@ -48,8 +48,7 @@ SPH_TL3_3000_10000 = {
 
         # Three-Phase AC Output, registers 38-49.
         #
-        # CONFIRMED ODD on two SPH 10000 TL3 BH-UP units, and still mapped as the protocol
-        # describes them - the observation is settled, what to do about it is not.
+        # CONFIRMED ODD on three SPH 10000 TL3 BH-UP units (#442, #447, #514).
         #
         # #442 measured this block against the rest of one poll; #447, a different owner on
         # a different site, confirms the same three things in a register scan at a quite
@@ -74,12 +73,15 @@ SPH_TL3_3000_10000 = {
         # 3128.4 / 3159.2 / 3178.4 W summing to 9466 W - are the fallback's output, not the
         # inverter's. Anything reasoning from "the firmware computes these" is unfounded.
         #
-        # NOT changed yet, deliberately. The fix is not a rename: dividing 38/42/46 by sqrt(3)
-        # would invent a phase voltage that is only exact on a perfectly balanced supply, and
-        # the power figures inherit the same error. Every SPH-TL3 owner sees these three
-        # entities, and a change to what they mean needs deciding once, properly, rather than
-        # folding into a release about something else. The line voltages, which had no source
-        # at all, are fixed now; this is the remaining half.
+        # DECIDED on #514, the third unit. 38/42/46 are named line_voltage_rs/st/tr here,
+        # so on this (non-VPP) map they feed AC Voltage RS/ST/TR, which had no source at all.
+        # The phase-voltage entities AC Voltage R/S/T and the V x I per-phase powers are
+        # dropped from both SPH-TL3 sensor sets (SPH_TL3_NO_PHASE_SENSORS). No phase voltage
+        # is estimated: dividing by sqrt(3) is exact only on a perfectly balanced supply.
+        #
+        # SPH_TL3_3000_10000_V201 puts the phase names back on 38/42/46. Its RS/ST/TR come
+        # from the documented VPP line-voltage registers 31106-31108, and SPA-TL3 shares that
+        # map with its R/S/T entities unchanged - nothing has been measured on an SPA-TL3.
         #
         # See also #442 on the `signed` flag - the same registers, and the reason it was
         # left alone there is this one.
@@ -93,19 +95,22 @@ SPH_TL3_3000_10000 = {
         # Signed like the same pair on MOD/MID/WIT (#429): it goes negative when the inverter
         # draws through its AC side.
         36: {'name': 'ac_power_low', 'scale': 1, 'unit': '', 'pair': 35, 'combined_scale': 0.1, 'combined_unit': 'W', 'signed': True},
-        38: {'name': 'ac_voltage_r', 'scale': 0.1, 'unit': 'V', 'desc': 'Phase R voltage', 'alias': 'ac_voltage'},
+        38: {'name': 'line_voltage_rs', 'scale': 0.1, 'unit': 'V', 'alias': 'ac_voltage',
+             'desc': 'V1.39 Vac1 (phase R); carries R-S line voltage on SPH-TL3 (#447, #514)'},
         39: {'name': 'ac_current_r', 'scale': 0.1, 'unit': 'A', 'desc': 'Phase R current', 'alias': 'ac_current'},
         40: {'name': 'ac_power_r_high', 'scale': 1, 'unit': '', 'pair': 41},
         41: {'name': 'ac_power_r_low', 'scale': 1, 'unit': '', 'pair': 40, 'combined_scale': 0.1, 'combined_unit': 'W'},
 
         # Three-Phase AC Output - Phase S
-        42: {'name': 'ac_voltage_s', 'scale': 0.1, 'unit': 'V', 'desc': 'Phase S voltage'},
+        42: {'name': 'line_voltage_st', 'scale': 0.1, 'unit': 'V',
+             'desc': 'V1.39 Vac2 (phase S); carries S-T line voltage on SPH-TL3 (#447, #514)'},
         43: {'name': 'ac_current_s', 'scale': 0.1, 'unit': 'A', 'desc': 'Phase S current'},
         44: {'name': 'ac_power_s_high', 'scale': 1, 'unit': '', 'pair': 45},
         45: {'name': 'ac_power_s_low', 'scale': 1, 'unit': '', 'pair': 44, 'combined_scale': 0.1, 'combined_unit': 'W'},
 
         # Three-Phase AC Output - Phase T
-        46: {'name': 'ac_voltage_t', 'scale': 0.1, 'unit': 'V', 'desc': 'Phase T voltage'},
+        46: {'name': 'line_voltage_tr', 'scale': 0.1, 'unit': 'V',
+             'desc': 'V1.39 Vac3 (phase T); carries T-R line voltage on SPH-TL3 (#447, #514)'},
         47: {'name': 'ac_current_t', 'scale': 0.1, 'unit': 'A', 'desc': 'Phase T current'},
         48: {'name': 'ac_power_t_high', 'scale': 1, 'unit': '', 'pair': 49},
         49: {'name': 'ac_power_t_low', 'scale': 1, 'unit': '', 'pair': 48, 'combined_scale': 0.1, 'combined_unit': 'W'},
@@ -510,6 +515,14 @@ SPH_TL3_3000_10000_V201 = {
     'input_registers': {
         # === Legacy REGISTERS (0-124, 1000-1124 ranges) ===
         **SPH_TL3_3000_10000['input_registers'],
+
+        # 38/42/46 back under their V1.39 names (#514). The base map names them
+        # line_voltage_* because it has no other source; here 31106-31108 are the source,
+        # and name lookup takes the first match in dict order - 38 would win. SPA-TL3
+        # shares this map and still shows AC Voltage R/S/T, which read from these.
+        38: {'name': 'ac_voltage_r', 'scale': 0.1, 'unit': 'V', 'desc': 'Phase R voltage', 'alias': 'ac_voltage'},
+        42: {'name': 'ac_voltage_s', 'scale': 0.1, 'unit': 'V', 'desc': 'Phase S voltage'},
+        46: {'name': 'ac_voltage_t', 'scale': 0.1, 'unit': 'V', 'desc': 'Phase T voltage'},
 
         # === V2.01 REGISTERS (31000+ range) ===
 

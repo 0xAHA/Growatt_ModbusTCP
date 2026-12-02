@@ -142,13 +142,6 @@ NO_BATTERY_TEMP: Set[str] = {"battery_temp"}
 # a temperature.
 NO_BOOST_OR_IPM_TEMP: Set[str] = {"boost_temp", "ipm_temp"}
 
-# AC Voltage RS/ST/TR on a register map with nothing to fill them (#447).
-#
-# The read path fills these from registers named line_voltage_rs/st/tr. The V2.01 SPH-TL3
-# map has them at VPP 31106-31108; the legacy SPH-TL3 map has no such register at all,
-# because it does not read the VPP range, so on that profile the three sensors can only ever
-# publish their 0.0 default. Mapping the V1.39 addresses instead is not an option: input
-# 50-52 read 0.0 on two SPH 10000 TL3 BH-UP units with a live three-phase grid (#442, #447).
 # Dry contact relay state, input 3119 (V1.39, TL-X/TL-XH group). Offered only on the profiles
 # whose map defines the register. It was in STATUS_SENSORS, which put it on every profile -
 # and dry_contact_state is a dataclass field, so 24 profiles with no register showed a
@@ -160,7 +153,19 @@ DRY_CONTACT_SENSORS: Set[str] = {"dry_contact_state"}
 # SPA CT2 (input 2102/2103): AC output of a second, AC-coupled inverter beside the SPA (#510).
 SPA_EXTRA_INVERTER_SENSORS: Set[str] = {"extra_inverter_power"}
 
-NO_LINE_VOLTAGES: Set[str] = {"ac_voltage_rs", "ac_voltage_st", "ac_voltage_tr"}
+# SPH-TL3 has no phase voltage to publish (#442, #447, #514).
+#
+# Input 38/42/46, which V1.39 calls phase voltage, carry line-to-line voltage on this
+# firmware: ~396 V on a 230/400 V supply, and equal to the VPP line-voltage registers
+# 31106-31108 at the same instant (#447). The per-phase powers were never readings either -
+# only 40/41 is populated, so all three came from the V x I fallback, about sqrt(3) high.
+# The line voltages are published as AC Voltage RS/ST/TR instead; the legacy map feeds them
+# from 38/42/46, the V2.01 map from 31106-31108. Taking the keys out of the sensor set is
+# what lets setup remove the entities already registered.
+SPH_TL3_NO_PHASE_SENSORS: Set[str] = {
+    "ac_voltage_r", "ac_voltage_s", "ac_voltage_t",
+    "ac_power_r", "ac_power_s", "ac_power_t",
+}
 
 # dcdc_temp is NOT in TEMPERATURE_SENSORS, and must not be put back there.
 #
@@ -190,6 +195,18 @@ BMS_SENSORS: Set[str] = {
     "bms_constant_volt", "bms_max_cell_volt", "bms_min_cell_volt",
     "bms_module_num", "bms_battery_count",
     "bms_max_soc", "bms_min_soc",
+}
+
+# The part of the BMS block the SPH-TL3 and SPA maps define (1083/1085/1095/1096).
+#
+# Every BMS sensor is created only when its register is mapped, so offering the full
+# BMS_SENSORS changed nothing while the map stood still - until a key was withdrawn. The
+# SPH-TL3 cell voltages were mapped in v2.0.1-b2 and withdrawn in b3 (#403); the entities
+# they created stayed in the registry as Unavailable, because the key was still in the
+# sensor set and setup's cleanup only removes keys a profile does not offer (#514).
+# tests/test_sph_tl3_phase_and_bms_sets.py holds every profile's BMS keys to its map.
+BMS_STATUS_HEALTH_SENSORS: Set[str] = {
+    "bms_status", "bms_error", "bms_cycle_count", "bms_soh",
 }
 
 TEMPERATURE_SENSORS: Set[str] = {
@@ -861,10 +878,9 @@ INVERTER_PROFILES = {
         "house_load_from_ac_output": True,
         # AC Power: the map now has a genuine total (Pac, 35/36) rather than an alias of
         # phase R, confirmed on two SPH 10000 TL3 BH-UP units (#447).
-        # The V2.01 variant below keeps the line voltages; it has a source for them.
         "sensors": (
-            (HYBRID_3P_SENSORS | BMS_SENSORS | AC_POWER_TOTAL_SENSOR)
-            - NO_LINE_VOLTAGES
+            (HYBRID_3P_SENSORS | BMS_STATUS_HEALTH_SENSORS | AC_POWER_TOTAL_SENSOR)
+            - SPH_TL3_NO_PHASE_SENSORS
         ),
     },
 
@@ -880,7 +896,8 @@ INVERTER_PROFILES = {
         "protocol_version": "v2.01",
         "house_load_from_ac_output": True,  # see sph_tl3_3000_10000 (#447)
         "sensors": (
-            HYBRID_3P_SENSORS | BMS_SENSORS | AC_POWER_TOTAL_SENSOR
+            (HYBRID_3P_SENSORS | BMS_STATUS_HEALTH_SENSORS | AC_POWER_TOTAL_SENSOR)
+            - SPH_TL3_NO_PHASE_SENSORS
         ),
     },
 
@@ -917,7 +934,7 @@ INVERTER_PROFILES = {
             TEMPERATURE_SENSORS |
             # Every BMS sensor is gated on hasattr(), so only the four registers this
             # profile actually defines (1083/1085/1095/1096) create entities (#360).
-            BMS_SENSORS |
+            BMS_STATUS_HEALTH_SENSORS |
             STATUS_SENSORS |
             SPA_EXTRA_INVERTER_SENSORS
         ),
@@ -968,7 +985,7 @@ INVERTER_PROFILES = {
             ENERGY_BREAKDOWN_SENSORS |
             ENERGY_SENSORS |
             BATTERY_SENSORS |
-            BMS_SENSORS |
+            BMS_STATUS_HEALTH_SENSORS |
             TEMPERATURE_SENSORS |
             STATUS_SENSORS
         ),
