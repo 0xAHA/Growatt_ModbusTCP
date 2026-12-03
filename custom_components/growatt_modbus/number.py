@@ -651,11 +651,22 @@ class GrowattGenericNumber(GrowattEntity, NumberEntity):
                     "no-op check", self._control_name, register,
                 )
         try:
-            write_ok, verified = await self.hass.async_add_executor_job(
-                self.coordinator.modbus_client.write_register_verified,
-                register,
-                raw_value,
-            )
+            if stored:
+                write_ok, verified = await self.hass.async_add_executor_job(
+                    self.coordinator.modbus_client.write_register_verified,
+                    register,
+                    raw_value,
+                )
+            else:
+                # Not stored: the register keeps its initial value, so a read-back can only
+                # disagree. On a MOD TL3-X a 5 % limit applied at once while holding 3 still
+                # read 100, and the verify loop logged a reversion warning (#501).
+                write_ok = await self.hass.async_add_executor_job(
+                    self.coordinator.modbus_client.write_register,
+                    register,
+                    raw_value,
+                )
+                verified = False
         except ModbusWriteError:
             _LOGGER.error("Failed to write %s (register %d)", self._control_name, register)
             return

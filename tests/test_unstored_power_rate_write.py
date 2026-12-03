@@ -64,12 +64,18 @@ class _Client:
     def __init__(self, holding2):
         self.holding = {2: holding2, 3: 100}
         self.writes = []
+        self.verified_writes = []
 
     def read_holding_registers(self, register, count):
         value = self.holding.get(register)
         return None if value is None else [value]
 
+    def write_register(self, register, value):
+        self.writes.append((register, value))
+        return True
+
     def write_register_verified(self, register, value):
+        self.verified_writes.append((register, value))
         self.writes.append((register, value))
         return True, self.holding[register] == value
 
@@ -132,6 +138,16 @@ def test_a_lower_rate_is_not_reported_as_reverted(holding2):
     assert tracked == [], "an unchanged register was queued for the reversion check"
 
 
+@pytest.mark.parametrize("holding2", [0, 0xFFFF])
+def test_an_unstored_write_is_not_read_back(holding2):
+    """The read-back can only disagree, and it logged a reversion warning for a limit the
+    MOD TL3-X had already applied (#501, 2026-12-03)."""
+    entity, client, _ = _entity(holding2)
+    _set(entity, 5)
+    assert client.writes == [(3, 5)]
+    assert client.verified_writes == []
+
+
 def test_the_entity_shows_what_was_written():
     entity, _, _ = _entity(0xFFFF)
     _set(entity, 80)
@@ -158,7 +174,7 @@ def test_stored_keeps_the_no_op_skip():
 def test_stored_keeps_the_reversion_check():
     entity, client, tracked = _entity(1)
     _set(entity, 80)
-    assert client.writes == [(3, 80)]
+    assert client.verified_writes == [(3, 80)]
     assert tracked and tracked[0][:2] == (3, 80)
     assert _shown(entity) == 100
 
