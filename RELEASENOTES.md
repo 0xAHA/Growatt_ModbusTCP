@@ -4,6 +4,25 @@
 
 ---
 
+## v2.0.9-b1
+
+Pre-release. Issues: #515, #516, #517, #518
+
+- **Serial: a sleeping inverter no longer holds the shared bus for a minute** (#515). When an
+  inverter that normally answers stops replying and nothing else has answered in that poll,
+  the poll ends at that block instead of timing out on every range. A write to the other
+  inverter on the same adapter then gets the bus. Thanks @HA-Fredericia.
+- **SPE 8000-12000 ES: Generator Charge Current goes up to 250 A** (#516). It was capped at
+  the SPF's 80 A. Thanks @Aston68.
+- **New on MOD/MID TL3-XH and TL3-HU: Battery Average Cell Temperature and Battery Max Cell
+  Temperature** (input 3191-3192) (#517). They read unknown while the BMS is asleep. Read on a
+  MOD 10KTL3-HU with an APX pack. Thanks @TheSimmayor.
+- **New on SPH-TL3: System Fault Word 0-7** (input 1001-1008), shown as raw hex, diagnostic and
+  disabled by default (#518). On one unit Error 428 showed only here, with Fault Code at 0.
+  The bits are not decoded. Thanks @RcRaCk2k.
+
+---
+
 ## v2.0.8
 
 Promoted to stable from the pre-release line below (b1 through b5). Every change in that
