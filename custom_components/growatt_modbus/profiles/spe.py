@@ -169,6 +169,13 @@ SPE_8000_12000_ES = {
         # ac_input_mode, output_config, charge_config all reading correctly).
         **SPF_3000_6000_ES_PLUS['holding_registers'],
 
+        # 83: generator charge current. The SPF entry caps it at 80 A; an SPE 12000 ES
+        # offers 0-250 A on the inverter and its register held 115 and 120 (#516). The
+        # number control takes its range from WRITABLE_REGISTERS (valid_range_by_profile).
+        83: {'name': 'gen_charge_current', 'scale': 1, 'unit': 'A', 'access': 'RW',
+             'valid_range': (0, 250),
+             'desc': 'Generator charging current limit (SPE 12000 ES: 0-250A, stored directly)'},
+
         # ── SPE grid-tie export controls ──────────────────────────────────────
         # All confirmed via nicauswu field data (Issue #322).
         # Cross-referenced against Off-Grid Protocol V0.26 holding register table.

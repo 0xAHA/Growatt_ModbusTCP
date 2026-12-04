@@ -1136,7 +1136,7 @@ sleep both disabled. Which change caused that is not established.
 | 999 | SystemCmd | M3 to DSP system command | — | |
 | *Ninth group — Storage power (1000–1249)* | | | | |
 | 1000 | uwSysWorkMode | System work mode | — | 0x00=Waiting, 0x01=Self-test, 0x02=Reserved, 0x03=Fault, 0x04=Updating, 0x05=PV On-Grid, 0x06=Bat On-Grid, 0x07=PV+Bat Off-Grid, 0x08=Bat Off-Grid |
-| 1001 | Systemfault word0 | System fault word 0 | — | See Hybrid fault table |
+| 1001 | Systemfault word0 | System fault word 0 | — | See Hybrid fault table (not in our documents). 1001-1008 published raw in hex on SPH-TL3; during Error 428 an SPH 10000TL3 read 1003 = 0x0080, 1005 = 0x0020, 1006 = 0x1000 while Fault Code (105) stayed 0, and 1008 read 0x0C00 in normal operation (#518) |
 | 1002 | Systemfault word1 | System fault word 1 | — | |
 | 1003 | Systemfault word2 | System fault word 2 | — | |
 | 1004 | Systemfault word3 | System fault word 3 | — | |
@@ -1604,9 +1604,9 @@ sleep both disabled. Which change caused that is not established.
 | 3188 | Vbus2 | Lower BUS voltage | 0.1V | |
 | 3189 | BmsMaxVoltCellNo | BMS max voltage cell number | — | |
 | 3190 | BmsMinVoltCellNo | BMS min voltage cell number | — | |
-| 3191 | BmsBatteryAvgTemp | BMS battery average temperature | — | |
-| 3192 | BmsMaxCellTemp | BMS max cell temperature | 0.1C | |
-| 3193 | BmsBatteryAvgTemp2 | BMS battery average temperature (2) | 0.1C | |
+| 3191 | BmsBatteryAvgTemp | BMS battery average temperature | — | 0.1 °C on a MOD 10KTL3-HU with APX: 20.3 / 19.1 / 22.6 °C at three operating points, always between 3193 and 3192; all of 3189-3195 read 0 with the BMS asleep (#517) |
+| 3192 | BmsMaxCellTemp | BMS max cell temperature | 0.1C | Confirmed as the maximum on the same unit (#517) |
+| 3193 | BmsBatteryAvgTemp2 | BMS battery average temperature (2) | 0.1C | Label looks garbled: below 3191 at all three #517 readings, so likely the minimum; not mapped until checked against the app |
 | 3194 | BmsMaxCellTemp2 | BMS max cell temperature (2) | — | |
 | 3195 | BmsBatteryAvgTemp3 | BMS battery average temperature (3) | — | |
 | 3196 | BmsMaxSOC | BMS max SOC | 1% | |

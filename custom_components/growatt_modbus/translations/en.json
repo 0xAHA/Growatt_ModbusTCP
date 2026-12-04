@@ -357,6 +357,12 @@
       "battery_cluster_sum": {
         "name": "Battery Clusters"
       },
+      "bms_cell_temp_avg": {
+        "name": "Battery Average Cell Temperature"
+      },
+      "bms_cell_temp_max": {
+        "name": "Battery Max Cell Temperature"
+      },
       "battery_max_charge_power": {
         "name": "Battery Max Charge Power"
       },
@@ -728,6 +734,30 @@
       },
       "vpp_last_setpoint": {
         "name": "VPP Last Setpoint"
+      },
+      "storage_fault_word_0": {
+        "name": "System Fault Word 0"
+      },
+      "storage_fault_word_1": {
+        "name": "System Fault Word 1"
+      },
+      "storage_fault_word_2": {
+        "name": "System Fault Word 2"
+      },
+      "storage_fault_word_3": {
+        "name": "System Fault Word 3"
+      },
+      "storage_fault_word_4": {
+        "name": "System Fault Word 4"
+      },
+      "storage_fault_word_5": {
+        "name": "System Fault Word 5"
+      },
+      "storage_fault_word_6": {
+        "name": "System Fault Word 6"
+      },
+      "storage_fault_word_7": {
+        "name": "System Fault Word 7"
       },
       "warning_code": {
         "name": "Warning Code"

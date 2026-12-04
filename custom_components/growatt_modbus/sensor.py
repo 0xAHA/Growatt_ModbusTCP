@@ -991,6 +991,24 @@ SENSOR_DEFINITIONS = {
         "entity_category": EntityCategory.DIAGNOSTIC,
         "description": "Rated capacity of one battery module.",
     },
+    # BMS cell temperatures, MOD TL3-XH/HU input 3191-3192 (#517). Unknown while the BMS
+    # sleeps (both read 0) rather than 0 °C.
+    "bms_cell_temp_avg": {
+        "name": "Battery Average Cell Temperature",
+        "icon": "mdi:thermometer",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": UnitOfTemperature.CELSIUS,
+        "attr": "bms_cell_temp_avg",
+    },
+    "bms_cell_temp_max": {
+        "name": "Battery Max Cell Temperature",
+        "icon": "mdi:thermometer-high",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": UnitOfTemperature.CELSIUS,
+        "attr": "bms_cell_temp_max",
+    },
     # Maximum allowable battery power, VPP 31210-31213 (#507). A live limit reported by the
     # inverter, which moves with the battery's state; not the power actually flowing.
     "battery_max_charge_power": {
@@ -1267,6 +1285,72 @@ SENSOR_DEFINITIONS = {
         "name": "Warning Code",
         "icon": "mdi:alert",
         "attr": "warning_code",
+    },
+    # Storage-range system fault words 0-7 (input 1001-1008, SPH-TL3, #518). Raw bit
+    # fields shown as hex: the bit table is not documented, so nothing is decoded.
+    "storage_fault_word_0": {
+        "name": "System Fault Word 0",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_0",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_1": {
+        "name": "System Fault Word 1",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_1",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_2": {
+        "name": "System Fault Word 2",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_2",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_3": {
+        "name": "System Fault Word 3",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_3",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_4": {
+        "name": "System Fault Word 4",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_4",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_5": {
+        "name": "System Fault Word 5",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_5",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_6": {
+        "name": "System Fault Word 6",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_6",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_7": {
+        "name": "System Fault Word 7",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_7",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
     },
     "dry_contact_state": {
         "name": "Dry Contact State",
@@ -2524,6 +2608,10 @@ class GrowattModbusSensor(GrowattEntity, SensorEntity):
         # Apply value map if defined (returns named string instead of raw integer)
         if "value_map" in self._sensor_def:
             return self._sensor_def["value_map"].get(int(value), f"Unknown ({value})")
+
+        # Raw bit field, shown the way a protocol table or a support engineer reads it (#518)
+        if self._sensor_def.get("hex"):
+            return f"0x{int(value) & 0xFFFF:04X}"
 
         # Round numeric values to reasonable precision
         if isinstance(value, float) and "precision" in self._sensor_def:

@@ -162,6 +162,22 @@ register, because that case has not yet been measured through the AC side. SPA-T
 affected: it shares the register map, but its solar comes from a separate inverter, so an
 AC-side balance would leave that solar out.
 
+### System fault words on SPH-TL3
+
+**System Fault Word 0** to **System Fault Word 7** show input registers 1001-1008 as raw hex
+values, for example `0x0080`. They are diagnostic and **disabled by default**; enable them
+from the inverter device page.
+
+On an SPH 10000TL3 showing Error 428 on its display for two days, **Fault Code** stayed 0
+the whole time. Only these words changed: word 2 read `0x0080`, word 4 `0x0020` and word 5
+`0x1000`, and all were `0x0000` once the fault cleared
+([#518](https://github.com/0xAHA/Growatt_ModbusTCP/issues/518)). The protocol refers these
+bits to a fault table that isn't in any document we have, so the integration doesn't decode
+them. If the inverter reports a fault and Fault Code reads 0, these values are worth passing
+to Growatt support.
+
+Not every bit is a fault: word 7 read `0x0C00` during normal operation on the same unit.
+
 ### Battery capacity from the BMS fuel gauge
 
 Two sensors report what the battery's own gauge measures, rather than what the inverter
@@ -316,7 +332,7 @@ installed number and does not change when a module sleeps
 | Bulk Charge Voltage | Number | 35 | 48.0–58.4 V | C.V. charging voltage (LCD Program 19). Disabled by default |
 | Float Charge Voltage | Number | 36 | 48.0–58.4 V | Floating charging voltage (LCD Program 20). Disabled by default |
 | AC Charge Current | Number | 38 | 0–80 A | Max charging current from AC/grid (LCD Program 11) |
-| Generator Charge Current | Number | 83 | 0–80 A | Max charging current from generator. Unavailable on models that answer `0xFFFF` — they have no such setting |
+| Generator Charge Current | Number | 83 | 0–80 A (SPE 8000-12000 ES: 0–250 A) | Max charging current from generator. Unavailable on models that answer `0xFFFF` — they have no such setting. The SPE range is what an SPE 12000 ES offers on the inverter ([#516](https://github.com/0xAHA/Growatt_ModbusTCP/issues/516)) |
 | Battery to Utility Switchover | Number | 37 | 0–100 % (Lithium) / 20–64 V (Lead-acid) | SOC/voltage to switch from battery to utility |
 | Utility to Battery Switchover | Number | 95 | 0–100 % (Lithium) / 20–64 V (Lead-acid) | SOC/voltage to switch back from utility to battery |
 | Battery Cut-Off | Number | 82 | 0–100 % (Lithium) / 20–64 V (Lead-acid) | Undervoltage cut-off: how deep the battery discharges before the inverter stops drawing from it |
@@ -816,6 +832,14 @@ charge setpoint, or between PV and grid charging
 ([#507](https://github.com/0xAHA/Growatt_ModbusTCP/issues/507)). So on that system they are
 current limits expressed as power. Other batteries may report different currents, and what
 sets the current (BMS, temperature, SOC) hasn't been tested.
+
+**Battery Average Cell Temperature** and **Battery Max Cell Temperature** (MOD/MID TL3-XH
+and TL3-HU) are the battery's own cell temperatures from the BMS, input 3191 and 3192. A
+MOD 10KTL3-HU with an APX 2.0 pack read average 20.3 °C and maximum 22.7 °C
+([#517](https://github.com/0xAHA/Growatt_ModbusTCP/issues/517)). When the battery is idle at
+minimum SOC the BMS sleeps and both read 0, so they show as unknown rather than 0 °C. They
+are not the same as **DC-DC Temperature** (input 3176), which is the inverter's
+battery-side power stage.
 
 ---
 

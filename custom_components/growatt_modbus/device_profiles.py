@@ -167,6 +167,15 @@ SPH_TL3_NO_PHASE_SENSORS: Set[str] = {
     "ac_power_r", "ac_power_s", "ac_power_t",
 }
 
+# Storage-range system fault words, input 1001-1008, published raw in hex (#518). On an
+# SPH 10000TL3 in Error 428, Fault Code (input 105) stayed 0 and only these words changed.
+# Disabled by default: the bit table is undocumented, so they are for reading out to support.
+SPH_TL3_FAULT_WORD_SENSORS: Set[str] = {
+    "storage_fault_word_0", "storage_fault_word_1", "storage_fault_word_2",
+    "storage_fault_word_3", "storage_fault_word_4", "storage_fault_word_5",
+    "storage_fault_word_6", "storage_fault_word_7",
+}
+
 # dcdc_temp is NOT in TEMPERATURE_SENSORS, and must not be put back there.
 #
 # It was, briefly, and the consequences were the exact bug the change above exists to
@@ -416,6 +425,12 @@ BATTERY_LIMIT_SENSORS: Set[str] = {
     "battery_max_charge_power",
     "battery_max_discharge_power",
 }
+
+# BMS average and maximum cell temperature, input 3191-3192 (#517). Read on a MOD 10KTL3-HU
+# with an APX pack at three operating points. Offered on the profiles that use the
+# MOD_6000_15000TL3_XH map (DTC 5401 lands on it); the MID 11-30KTL3-XH profile must keep
+# the same sensor set as MOD (test_profile_recheck_equivalence), though no MID has read them.
+BMS_CELL_TEMP_SENSORS: Set[str] = {"bms_cell_temp_avg", "bms_cell_temp_max"}
 
 # Full-charge capacity per cluster, VPP 31219-31220 / 31319-31320 (#482). The MOD TL3-XH
 # map names cluster 1's bms_gauge_fcc, so the existing sensor serves it. Only that map
@@ -879,7 +894,8 @@ INVERTER_PROFILES = {
         # AC Power: the map now has a genuine total (Pac, 35/36) rather than an alias of
         # phase R, confirmed on two SPH 10000 TL3 BH-UP units (#447).
         "sensors": (
-            (HYBRID_3P_SENSORS | BMS_STATUS_HEALTH_SENSORS | AC_POWER_TOTAL_SENSOR)
+            (HYBRID_3P_SENSORS | BMS_STATUS_HEALTH_SENSORS | AC_POWER_TOTAL_SENSOR
+             | SPH_TL3_FAULT_WORD_SENSORS)
             - SPH_TL3_NO_PHASE_SENSORS
         ),
     },
@@ -896,7 +912,8 @@ INVERTER_PROFILES = {
         "protocol_version": "v2.01",
         "house_load_from_ac_output": True,  # see sph_tl3_3000_10000 (#447)
         "sensors": (
-            (HYBRID_3P_SENSORS | BMS_STATUS_HEALTH_SENSORS | AC_POWER_TOTAL_SENSOR)
+            (HYBRID_3P_SENSORS | BMS_STATUS_HEALTH_SENSORS | AC_POWER_TOTAL_SENSOR
+             | SPH_TL3_FAULT_WORD_SENSORS)
             - SPH_TL3_NO_PHASE_SENSORS
         ),
     },
@@ -1102,7 +1119,7 @@ INVERTER_PROFILES = {
                      | MOD_PEAK_SHAVING_SENSORS | MOD_VPP_STATE_SENSORS
                      | AC_POWER_TOTAL_SENSOR | BATTERY2_SENSORS | BATTERY1_ENERGY_SENSORS
                      | BATTERY_PACK_SENSORS | BATTERY_FCC_SENSORS
-                     | BATTERY_LIMIT_SENSORS)
+                     | BATTERY_LIMIT_SENSORS | BMS_CELL_TEMP_SENSORS)
                     - NO_BATTERY_TEMP),
     },
 
@@ -1124,7 +1141,7 @@ INVERTER_PROFILES = {
                      | MOD_PEAK_SHAVING_SENSORS | MOD_VPP_STATE_SENSORS
                      | AC_POWER_TOTAL_SENSOR | BATTERY2_SENSORS | BATTERY1_ENERGY_SENSORS
                      | BATTERY_PACK_SENSORS | BATTERY_FCC_SENSORS
-                     | BATTERY_LIMIT_SENSORS)
+                     | BATTERY_LIMIT_SENSORS | BMS_CELL_TEMP_SENSORS)
                     - NO_BATTERY_TEMP),
     },
 
@@ -1149,7 +1166,7 @@ INVERTER_PROFILES = {
                      | MOD_PEAK_SHAVING_SENSORS | MOD_VPP_STATE_SENSORS
                      | AC_POWER_TOTAL_SENSOR | BATTERY2_SENSORS | BATTERY1_ENERGY_SENSORS
                      | BATTERY_PACK_SENSORS | BATTERY_FCC_SENSORS
-                     | BATTERY_LIMIT_SENSORS)
+                     | BATTERY_LIMIT_SENSORS | BMS_CELL_TEMP_SENSORS)
                     - NO_BATTERY_TEMP),
     },
 

@@ -15,6 +15,7 @@ from .const import (
     DOMAIN,
     WRITABLE_REGISTERS,
     CONF_REGISTER_MAP,
+    control_config_for_profile,
     control_is_blocked,
     get_device_type_for_control,
     is_read_only_register,
@@ -148,7 +149,10 @@ async def async_setup_entry(
                 continue
 
         entities.append(
-            GrowattGenericNumber(coordinator, config_entry, control_name, control_config)
+            GrowattGenericNumber(
+                coordinator, config_entry, control_name,
+                control_config_for_profile(control_config, register_map_name),
+            )
         )
         _LOGGER.info("%s control enabled (register %d found)", control_name, register_num)
 

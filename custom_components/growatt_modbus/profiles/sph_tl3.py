@@ -171,7 +171,28 @@ SPH_TL3_3000_10000 = {
         
         # System Work Mode
         1000: {'name': 'system_work_mode', 'scale': 1, 'unit': '', 'desc': 'Work mode'},
-        
+
+        # System fault words 0-7 (V1.39 input 1001-1008, "please refer to the fault
+        # description of Hybrid"). That bit table is not in any document we have, so these
+        # are published raw, in hex, for the user and Growatt support to read (#518).
+        #
+        # On an SPH 10000TL3 showing Error 428 ("boost converter short-circuited") for two
+        # days, Fault Code (input 105) stayed 0 and only these changed: 1003 = 0x0080,
+        # 1005 = 0x0020, 1006 = 0x1000, all 0 when normal. Which of the three bits is 428
+        # is not known. 1008 read 0x0C00 in normal operation, so not every bit is a fault -
+        # do not derive an "any fault" flag from these words.
+        #
+        # Named storage_fault_word_N, not system_fault_wordN: the V2.01 map also carries
+        # VPP 31002/31003 under that name, and the name lookup takes the first match.
+        1001: {'name': 'storage_fault_word_0', 'scale': 1, 'unit': '', 'desc': 'System fault word 0'},
+        1002: {'name': 'storage_fault_word_1', 'scale': 1, 'unit': '', 'desc': 'System fault word 1'},
+        1003: {'name': 'storage_fault_word_2', 'scale': 1, 'unit': '', 'desc': 'System fault word 2'},
+        1004: {'name': 'storage_fault_word_3', 'scale': 1, 'unit': '', 'desc': 'System fault word 3'},
+        1005: {'name': 'storage_fault_word_4', 'scale': 1, 'unit': '', 'desc': 'System fault word 4'},
+        1006: {'name': 'storage_fault_word_5', 'scale': 1, 'unit': '', 'desc': 'System fault word 5'},
+        1007: {'name': 'storage_fault_word_6', 'scale': 1, 'unit': '', 'desc': 'System fault word 6'},
+        1008: {'name': 'storage_fault_word_7', 'scale': 1, 'unit': '', 'desc': 'System fault word 7'},
+
         # Battery Discharge/Charge Power
         1009: {'name': 'discharge_power_high', 'scale': 1, 'unit': '', 'pair': 1010},
         1010: {'name': 'discharge_power_low', 'scale': 1, 'unit': '', 'pair': 1009, 'combined_scale': 0.1, 'combined_unit': 'W'},

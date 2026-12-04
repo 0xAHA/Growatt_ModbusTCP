@@ -530,8 +530,13 @@ WRITABLE_REGISTERS = {
         'register': 83,
         'scale': 1,
         'valid_range': (0, 80),
+        # The SPE 8000-12000 ES inherits this register from the SPF map, but 80 A is an
+        # SPF limit. An SPE 12000 ES offers 0-250 A for it on the inverter, and its register
+        # already held 115 and 120 - values the 80 A cap then refused to display (#516).
+        'valid_range_by_profile': {'SPE_8000_12000_ES': (0, 250)},
         'unit': 'A',
-        'desc': 'Generator charging current limit (0-80A, stored directly)'
+        'desc': 'Generator charging current limit (0-80A on SPF, 0-250A on SPE 8000-12000 ES, '
+                'stored directly)'
     },
     # Battery-type-dependent registers (special handling required)
     'bat_low_to_uti': {
@@ -1258,6 +1263,10 @@ SENSOR_DEVICE_MAP = {
     # Inverter device - system health and status
     DEVICE_TYPE_INVERTER: {
         'status', 'last_update', 'fault_code', 'warning_code', 'derating_mode',
+        # Storage-range system fault words, input 1001-1008 (SPH-TL3, #518)
+        'storage_fault_word_0', 'storage_fault_word_1', 'storage_fault_word_2',
+        'storage_fault_word_3', 'storage_fault_word_4', 'storage_fault_word_5',
+        'storage_fault_word_6', 'storage_fault_word_7',
         # Inverter RTC. Not register-driven like the rest - see sensor.py - but it still
         # needs a device assignment, and it belongs with the sync button on the inverter.
         'inverter_clock',
@@ -1363,6 +1372,8 @@ SENSOR_DEVICE_MAP = {
         'battery_module_rated_voltage', 'battery_module_rated_capacity',
         # Maximum allowable charge / discharge power (VPP 31210-31213), #507
         'battery_max_charge_power', 'battery_max_discharge_power',
+        # BMS cell temperatures, MOD TL3-XH/HU input 3191-3192 (#517)
+        'bms_cell_temp_avg', 'bms_cell_temp_max',
         # Full-charge capacity per cluster (VPP 31219 / 31319), #482
         'battery2_full_charge_capacity',
         # SPF Off-Grid AC charge/discharge energy
@@ -1423,6 +1434,20 @@ def get_device_type_for_sensor(sensor_key: str) -> str:
 # ============================================================================
 # CONTROL ENTITY DEVICE MAPPING
 # ============================================================================
+
+def control_config_for_profile(control_config: dict, register_map_name) -> dict:
+    """The control's config as it applies to one register map.
+
+    A WRITABLE_REGISTERS entry is shared by every map that has the register, so a limit
+    written for one family reaches every other map that inherits the address. An entry
+    can carry `valid_range_by_profile` to give a named map its own range (#516). The
+    shared entry is never modified; a copy is returned when an override applies.
+    """
+    override = control_config.get('valid_range_by_profile', {}).get(register_map_name)
+    if override is None:
+        return control_config
+    return {**control_config, 'valid_range': override}
+
 
 def control_is_blocked(control_config: dict, data) -> bool:
     """Is this control's register currently unsettable because of another register?
