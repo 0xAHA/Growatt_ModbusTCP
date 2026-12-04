@@ -4,6 +4,48 @@
 
 ---
 
+## v2.0.8
+
+Promoted to stable from the pre-release line below (b1 through b5). Every change in that
+line is included. See each `v2.0.8-bN` section for the individual reports and hardware
+confirmations behind it. Three further changes are new in this release; they are listed
+first.
+
+Issues: #501, #513, #514
+
+- **SPH-TL3: AC Voltage R / S / T and the three per-phase AC Power entities are removed**
+  (#514). On this model the registers the protocol gives as phase voltage carry line-to-line
+  voltage (about 400 V), confirmed on three SPH 10000 TL3 BH-UP units. The per-phase powers
+  were calculated from them and read about √3 too high. The line voltages stay as **AC
+  Voltage RS / ST / TR**, which the non-VPP SPH-TL3 profile now also shows. AC Power and AC
+  Current are unchanged. Thanks @Doprintityourself.
+- **SPH-TL3: the withdrawn BMS Max / Min Cell Voltage entities are removed** (#514). They had
+  stayed behind as Unavailable since v2.0.1.
+- **Fix: Max Output Power Rate no longer logs a false reversion warning** on inverters that
+  don't store it (holding 2 not 1) (#501). Seen on MOD TL3-X. Thanks @HA-Fredericia.
+- **Home Assistant 2027.8 compatibility:** the device registry is no longer queried with the
+  call Home Assistant deprecates in 2026.8 and removes in 2027.8 (#513). Older Home Assistant
+  versions are still supported. Thanks @Wojak129.
+
+What you may notice on upgrading from v2.0.7:
+
+- **SPH-TL3:** the entities above are deleted on the first restart. Dashboard cards that use
+  them need editing.
+- **TL3-S:** Energy Total jumps once to the inverter's real lifetime total, and Phase R / S / T
+  Voltage and Current change meaning (each previously showed the next phase along). See b2.
+- **SPA TL-BL:** status, AC power, voltage, frequency, energy and temperatures now read, and
+  there are two new entities: Extra Inverter Power (CT2) and a Priority Mode select, which is
+  disabled by default.
+- **MIN TL-XH (first generation):** four new battery settings from the Growatt portal. The
+  existing 30475 control is now named "Off-Grid Discharge Stop SOC (VPP)"; its entity ID does
+  not change.
+- **Number controls with a 0.1 step** now round instead of truncating, so 1.2 kW is written
+  as 1.2 kW.
+- **Several inverters on one serial adapter:** one inverter that stops answering no longer
+  takes the others offline.
+
+---
+
 ## v2.0.8-b5
 
 Pull requests: #496, #497 (thanks @l4m4re). Issues: #489, #510
