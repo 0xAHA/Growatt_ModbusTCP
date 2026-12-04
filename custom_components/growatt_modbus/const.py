@@ -1251,6 +1251,7 @@ DEVICE_TYPE_GRID = "grid"
 DEVICE_TYPE_LOAD = "load"
 DEVICE_TYPE_BATTERY = "battery"
 DEVICE_TYPE_BACKUPBOX = "backup_box"
+DEVICE_TYPE_EPS = "eps"
 
 # Sensor to Device Mapping
 # Each sensor is assigned to a logical device for better organization
@@ -1400,6 +1401,22 @@ SENSOR_DEVICE_MAP = {
         'box_grid_power',
         'box_load_power',
         'box_relay_status',
+    },
+
+    # EPS device - EPS / UPS (backup) output of SPH-TL3, input regs 1067-1079
+    DEVICE_TYPE_EPS: {
+        'eps_active',
+        'eps_frequency',
+        'eps_voltage_r',
+        'eps_voltage_s',
+        'eps_voltage_t',
+        'eps_current_r',
+        'eps_current_s',
+        'eps_current_t',
+        'eps_power_r',
+        'eps_power_s',
+        'eps_power_t',
+        'eps_power',
     },
 }
 

@@ -41,6 +41,7 @@ from .const import (
     DEVICE_TYPE_LOAD,
     DEVICE_TYPE_BATTERY,
     DEVICE_TYPE_BACKUPBOX,
+    DEVICE_TYPE_EPS,
     SHARED_LOCK_TIMEOUT,
     DEFAULT_INTER_SLAVE_DELAY_MS,
 )
@@ -2704,6 +2705,17 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
                 # said ARK, which is a Growatt battery line, so APX owners saw their
                 # transfer switch labelled as someone else's battery (#460).
                 "model": "Backup Box (SYN)",
+                **via_device,
+            }
+
+        elif device_type == DEVICE_TYPE_EPS:
+            return {
+                "identifiers": {(DOMAIN, f"{entry_id}_eps")},
+                "name": f"{base_name} EPS",
+                "manufacturer": "Growatt",
+                # V1.39 "UPS information (offline)", 1067-1079: the inverter's own
+                # backup output, not the external SYN box above.
+                "model": "EPS / UPS Output",
                 **via_device,
             }
 

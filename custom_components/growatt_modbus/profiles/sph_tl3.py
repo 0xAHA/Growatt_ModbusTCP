@@ -184,6 +184,40 @@ SPH_TL3_3000_10000 = {
         1040: {'name': 'battery_temp', 'scale': 0.1, 'unit': '°C', 'signed': True},
         1041: {'name': 'battery_type', 'scale': 1, 'unit': ''},
 
+        # EPS / UPS output - V1.39 "UPS information (offline)", input 1067-1079. Only on
+        # the base map; the V2.01 map inherits it (SPA-TL3 shares this map too, but the
+        # EPS sensors are only in the SPH-TL3 sensor sets).
+        #
+        # Read on an SPH 10000TL3 BH-UP grid-connected (PV On-Grid, backup loads on the EPS
+        # port): 1068/1072/1076 = 2254/2255/2231 (225.4/225.5/223.1 V), 1069/1073/1077 =
+        # 2/2/3 (0.2/0.2/0.3 A), 1070-1071/1074-1075/1078-1079 = 637/574/742 (63.7/57.4/
+        # 74.2 VA). V/I/S agree per phase (225.5 V x 0.25 A ~ 57 VA), so phases S and T
+        # carry current on this model although V1.39 marks Iac2/Iac3 "Not used".
+        # 1067 (frequency) read 0 while on-grid; whether it fills in off-grid is not yet
+        # confirmed on hardware.
+        #
+        # Deliberately NOT mapped: 1080 loadpercent (documented 1 %, read 19 at ~195 VA on
+        # a 10 kVA unit - looks like 0.1 %, one sample only) and 1081 PF (read 0, unclear
+        # encoding "primary value + 1"). Map them once a second operating point confirms.
+        #
+        # Power is apparent power (0.1 VA per V1.39), not active power.
+        1067: {'name': 'eps_frequency', 'scale': 0.01, 'unit': 'Hz', 'desc': 'EPS Fac - UPS output frequency'},
+        1068: {'name': 'eps_voltage_r', 'scale': 0.1, 'unit': 'V', 'desc': 'EPS Vac1 - UPS phase R voltage'},
+        1069: {'name': 'eps_current_r', 'scale': 0.1, 'unit': 'A', 'desc': 'EPS Iac1 - UPS phase R current'},
+        1070: {'name': 'eps_power_r_high', 'scale': 1, 'unit': '', 'pair': 1071},
+        1071: {'name': 'eps_power_r_low', 'scale': 1, 'unit': '', 'pair': 1070, 'combined_scale': 0.1, 'combined_unit': 'VA',
+               'desc': 'EPS Pac1 - UPS phase R apparent power'},
+        1072: {'name': 'eps_voltage_s', 'scale': 0.1, 'unit': 'V', 'desc': 'EPS Vac2 - UPS phase S voltage'},
+        1073: {'name': 'eps_current_s', 'scale': 0.1, 'unit': 'A', 'desc': 'EPS Iac2 - UPS phase S current'},
+        1074: {'name': 'eps_power_s_high', 'scale': 1, 'unit': '', 'pair': 1075},
+        1075: {'name': 'eps_power_s_low', 'scale': 1, 'unit': '', 'pair': 1074, 'combined_scale': 0.1, 'combined_unit': 'VA',
+               'desc': 'EPS Pac2 - UPS phase S apparent power'},
+        1076: {'name': 'eps_voltage_t', 'scale': 0.1, 'unit': 'V', 'desc': 'EPS Vac3 - UPS phase T voltage'},
+        1077: {'name': 'eps_current_t', 'scale': 0.1, 'unit': 'A', 'desc': 'EPS Iac3 - UPS phase T current'},
+        1078: {'name': 'eps_power_t_high', 'scale': 1, 'unit': '', 'pair': 1079},
+        1079: {'name': 'eps_power_t_low', 'scale': 1, 'unit': '', 'pair': 1078, 'combined_scale': 0.1, 'combined_unit': 'VA',
+               'desc': 'EPS Pac3 - UPS phase T apparent power'},
+
         # BMS block (input registers) — V1.39 "BMS information 1082-1124". Already
         # implemented identically in sph.py; the Homey Growatt app reads these same
         # addresses on this hardware (#360).
