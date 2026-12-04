@@ -507,6 +507,20 @@ class GrowattData:
     box_load_power: float = 0.0        # W, scale 0.1, Uint32 (regs 3297-3298)
     box_relay_status: int = 0          # 0=Not supported/comm error, 1=Open, 2=Close (reg 3342)
 
+    # EPS / UPS output (SPH-TL3, storage input regs 1067-1079, V1.39 "UPS information")
+    eps_active: int = 0                # 1 = hybrid status 7/8 (off-grid, EPS supplying)
+    eps_frequency: float = 0.0         # Hz (reg 1067)
+    eps_voltage_r: float = 0.0         # V (reg 1068)
+    eps_voltage_s: float = 0.0         # V (reg 1072)
+    eps_voltage_t: float = 0.0         # V (reg 1076)
+    eps_current_r: float = 0.0         # A (reg 1069)
+    eps_current_s: float = 0.0         # A (reg 1073)
+    eps_current_t: float = 0.0         # A (reg 1077)
+    eps_power_r: float = 0.0           # VA (regs 1070-1071)
+    eps_power_s: float = 0.0           # VA (regs 1074-1075)
+    eps_power_t: float = 0.0           # VA (regs 1078-1079)
+    eps_power: float = 0.0             # VA, sum of the three phases
+
     # Temperatures
     inverter_temp: float = 0.0        # °C
     ipm_temp: float = 0.0             # °C
@@ -4110,6 +4124,9 @@ class GrowattModbus:
             # Backup Box Data (Growatt SYN backup box, regs 3281-3342)
             self._read_backup_box_data(data)
 
+            # EPS / UPS output (SPH-TL3, regs 1067-1079)
+            self._read_eps_data(data)
+
             # Live priority mode, where the profile maps an input register for it (MOD/MID-XH
             # input 3144: 0 Load, 1 Battery, 2 Grid). Mapped since the profile was written and
             # never read, so Priority Mode fell back to a holding register instead (#475).
@@ -6059,6 +6076,46 @@ class GrowattModbus:
                 data.grid_charge_stopped_soc = raw
 
             logger.debug("[MIN TL-XH CTRL] %s=%s (raw=%s)", field, getattr(data, field), raw)
+
+    def _read_eps_data(self, data: GrowattData) -> None:
+        """Populate EPS / UPS output fields (SPH-TL3 storage range 1067-1079).
+
+        A register that did not read this poll is marked unread rather than left at its
+        dataclass default (#384, #450): 0 V on the EPS port would read as a real outage.
+        The total is only published when all three phases read.
+        """
+        from .const import HYBRID_STATUS_OFF_GRID
+
+        if self._find_register_by_name('eps_voltage_r') is None:
+            return  # Profile has no EPS registers
+
+        # EPS is supplying the backup port exactly when the hybrid working state is
+        # off-grid (7 PV+Bat Off-Grid, 8 Bat Off-Grid) - the same table that drives
+        # Grid Connection Status (#474).
+        data.eps_active = int(data.status in HYBRID_STATUS_OFF_GRID)
+
+        for attr in ('eps_frequency',
+                     'eps_voltage_r', 'eps_voltage_s', 'eps_voltage_t',
+                     'eps_current_r', 'eps_current_s', 'eps_current_t'):
+            addr = self._find_register_by_name(attr)
+            if addr is not None:
+                self._set_from_register(data, attr, addr)
+
+        # 32-bit pairs: _get_register_value on the _low address combines both words
+        phases_read = True
+        for attr in ('eps_power_r', 'eps_power_s', 'eps_power_t'):
+            addr = self._find_register_by_name(f'{attr}_low')
+            if addr is None:
+                phases_read = False
+                continue
+            self._set_from_register(data, attr, addr)
+            if attr in data.unread_fields:
+                phases_read = False
+
+        if phases_read:
+            data.eps_power = data.eps_power_r + data.eps_power_s + data.eps_power_t
+        else:
+            data.unread_fields.add('eps_power')
 
     def _read_backup_box_data(self, data: GrowattData) -> None:
         """Populate backup box (Growatt SYN) fields from cached 3000-range registers."""

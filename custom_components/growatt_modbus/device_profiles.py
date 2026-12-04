@@ -356,6 +356,18 @@ BACKUP_BOX_SENSORS: Set[str] = {
 }
 
 
+# EPS / UPS output of the SPH-TL3 (input 1067-1079, V1.39 "UPS information"). Its own group
+# so it reaches only profiles whose map defines those addresses: SPA-TL3 shares the SPH-TL3
+# register map but has not been checked against them.
+SPH_TL3_EPS_SENSORS: Set[str] = {
+    "eps_active",
+    "eps_frequency",
+    "eps_voltage_r", "eps_voltage_s", "eps_voltage_t",
+    "eps_current_r", "eps_current_s", "eps_current_t",
+    "eps_power_r", "eps_power_s", "eps_power_t",
+    "eps_power",
+}
+
 # MOD TL3-XH peak shaving / demand management, holding 3307-3312 (#372), and the
 # read-only VPP remote power control state, holding 30100/30407-30409/30474 (#373).
 #
@@ -879,7 +891,8 @@ INVERTER_PROFILES = {
         # AC Power: the map now has a genuine total (Pac, 35/36) rather than an alias of
         # phase R, confirmed on two SPH 10000 TL3 BH-UP units (#447).
         "sensors": (
-            (HYBRID_3P_SENSORS | BMS_STATUS_HEALTH_SENSORS | AC_POWER_TOTAL_SENSOR)
+            (HYBRID_3P_SENSORS | BMS_STATUS_HEALTH_SENSORS | AC_POWER_TOTAL_SENSOR
+             | SPH_TL3_EPS_SENSORS)
             - SPH_TL3_NO_PHASE_SENSORS
         ),
     },
@@ -896,7 +909,8 @@ INVERTER_PROFILES = {
         "protocol_version": "v2.01",
         "house_load_from_ac_output": True,  # see sph_tl3_3000_10000 (#447)
         "sensors": (
-            (HYBRID_3P_SENSORS | BMS_STATUS_HEALTH_SENSORS | AC_POWER_TOTAL_SENSOR)
+            (HYBRID_3P_SENSORS | BMS_STATUS_HEALTH_SENSORS | AC_POWER_TOTAL_SENSOR
+             | SPH_TL3_EPS_SENSORS)
             - SPH_TL3_NO_PHASE_SENSORS
         ),
     },

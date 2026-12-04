@@ -763,6 +763,42 @@
       },
       "inverter_to_load_l2": {
         "name": "Inverter to Load L2"
+      },
+      "eps_active": {
+        "name": "EPS Active"
+      },
+      "eps_frequency": {
+        "name": "EPS Frequency"
+      },
+      "eps_power": {
+        "name": "EPS Power"
+      },
+      "eps_voltage_r": {
+        "name": "EPS Voltage R"
+      },
+      "eps_current_r": {
+        "name": "EPS Current Phase R"
+      },
+      "eps_power_r": {
+        "name": "EPS Power Phase R"
+      },
+      "eps_voltage_s": {
+        "name": "EPS Voltage S"
+      },
+      "eps_current_s": {
+        "name": "EPS Current Phase S"
+      },
+      "eps_power_s": {
+        "name": "EPS Power Phase S"
+      },
+      "eps_voltage_t": {
+        "name": "EPS Voltage T"
+      },
+      "eps_current_t": {
+        "name": "EPS Current Phase T"
+      },
+      "eps_power_t": {
+        "name": "EPS Power Phase T"
       }
     },
     "button": {

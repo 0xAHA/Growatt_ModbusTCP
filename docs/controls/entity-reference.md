@@ -162,6 +162,24 @@ register, because that case has not yet been measured through the AC side. SPA-T
 affected: it shares the register map, but its solar comes from a separate inverter, so an
 AC-side balance would leave that solar out.
 
+### EPS / UPS output on SPH-TL3
+
+SPH-TL3 inverters get a fifth child device, **EPS**, for the backup (EPS / UPS) port. It reads
+input registers 1067-1079 ("UPS information" in protocol V1.39):
+
+| Sensor | Source | Notes |
+|---|---|---|
+| EPS Active | Status 7 / 8 (PV+Bat Off-Grid, Bat Off-Grid) | On while the inverter supplies the backup port from PV / battery |
+| EPS Voltage R / S / T | 1068 / 1072 / 1076, 0.1 V | Also live while on-grid, when the port is fed through |
+| EPS Current Phase R / S / T | 1069 / 1073 / 1077, 0.1 A | |
+| EPS Power Phase R / S / T | 1070-1071 / 1074-1075 / 1078-1079, 0.1 VA | Apparent power (VA), not W |
+| EPS Power | Sum of the three phases | Unknown if any phase did not read |
+| EPS Frequency | 1067, 0.01 Hz | Reads 0 while on-grid |
+
+Load percent (1080) and power factor (1081) are not mapped yet: their scale is not confirmed
+on hardware. SPA-TL3 shares the register map but does not get the EPS device until it has
+been checked against these registers.
+
 ### Battery capacity from the BMS fuel gauge
 
 Two sensors report what the battery's own gauge measures, rather than what the inverter

@@ -112,9 +112,10 @@ def test_the_deprecated_form_survives_as_the_fallback():
 
 
 def test_every_child_device_goes_through_the_one_resolution_point():
-    """Five child devices are built here. A sixth added later must not reintroduce a
-    hardcoded via_device, or it alone keeps warning after the rest are migrated."""
-    assert SOURCE.count("**via_device,") == 5, (
+    """Six child devices are built here (solar, grid, load, battery, backup box, EPS). A
+    seventh added later must not reintroduce a hardcoded via_device, or it alone keeps
+    warning after the rest are migrated."""
+    assert SOURCE.count("**via_device,") == 6, (
         "child DeviceInfo dicts no longer all splat the resolved link"
     )
     assert '"via_device": via_device,' not in SOURCE, (
