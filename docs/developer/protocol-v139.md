@@ -1604,7 +1604,7 @@ sleep both disabled. Which change caused that is not established.
 | 3188 | Vbus2 | Lower BUS voltage | 0.1V | |
 | 3189 | BmsMaxVoltCellNo | BMS max voltage cell number | — | |
 | 3190 | BmsMinVoltCellNo | BMS min voltage cell number | — | |
-| 3191 | BmsBatteryAvgTemp | BMS battery average temperature | — | 0.1 °C on a MOD 10KTL3-HU with APX: 20.3 / 19.1 / 22.6 °C at three operating points, always between 3193 and 3192; all of 3189-3195 read 0 with the BMS asleep (#517) |
+| 3191 | BmsBatteryAvgTemp | BMS battery average temperature | — | 0.1 °C on a MOD 10KTL3-HU with APX: 20.3 / 19.1 / 22.6 °C at three operating points, always between 3193 and 3192; all of 3189-3195 read 0 with the BMS asleep (#517). It is the midpoint (max + min) / 2, not a mean: within 0.1 °C of (3192 + 3193) / 2 at all three MOD readings, and of the BMS's own min/max on a WIT 15K-HU (DTC 5603, JK BMS, Pylon LV CAN) at three readings: 22.8/21.4/23.2 vs 22.70/21.45/23.25. On that WIT 3192, 3218 and 31224 held a stale 17.1 °C and 3193 read 0 |
 | 3192 | BmsMaxCellTemp | BMS max cell temperature | 0.1C | Confirmed as the maximum on the same unit (#517) |
 | 3193 | BmsBatteryAvgTemp2 | BMS battery average temperature (2) | 0.1C | Label looks garbled: below 3191 at all three #517 readings, so likely the minimum; not mapped until checked against the app |
 | 3194 | BmsMaxCellTemp2 | BMS max cell temperature (2) | — | |

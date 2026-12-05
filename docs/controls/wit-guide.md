@@ -556,6 +556,16 @@ that, but Growatt support confirmed that 0 is a **0 kW** limit. With 30215 = 100
 setpoint but grid charging doesn't, read 30215. It is stored in EEPROM, so write it once
 rather than from an automation.
 
+**Firmware updates.** Both 100K owners above got remote control working only after a firmware
+update. One updated from a USB drive with a package from their installer, who said it was
+prepared for that unit. The other used Growatt's installer portal. That owner's updates through
+the datalogger had kept failing for a year, and went through once nothing was polling the
+datalogger ([#349](https://github.com/0xAHA/Growatt_ModbusTCP/issues/349)). That was
+another tool, not this integration, but if you connect through the datalogger, **disable
+the integration entry while an update runs** and enable it again afterwards. Get firmware
+from your installer or Growatt support, not from another owner: packages can be specific to
+the unit.
+
 ---
 
 ## Common Problems and Solutions

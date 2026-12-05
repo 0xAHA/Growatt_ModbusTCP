@@ -1877,6 +1877,10 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
         # keeps the bus from everything else. It costs at most one poll interval of
         # recovery after a genuine glitch.
         attempts = 1 if self._consecutive_failures > 0 else DIRECT_POLL_ATTEMPTS
+        # The same fact tells the client to end this attempt at its first silent block:
+        # an inverter just waking can answer its input range and ignore every holding
+        # read for a minute or more (#515).
+        self._client._poll_recovering = self._consecutive_failures > 0
         for attempt in range(attempts):
             if attempt:
                 time.sleep(DIRECT_POLL_RETRY_DELAY)  # bus released - see above

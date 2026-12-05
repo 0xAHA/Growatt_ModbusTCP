@@ -841,6 +841,17 @@ minimum SOC the BMS sleeps and both read 0, so they show as unknown rather than 
 are not the same as **DC-DC Temperature** (input 3176), which is the inverter's
 battery-side power stage.
 
+Despite its name, the average is the **midpoint of the warmest and coldest cell**, not a mean
+of every sensor. On a WIT 15K-HU with two JK BMS packs it matched (min + max) / 2 within
+0.1 °C at three readings, where a true mean of the eight sensors was about 0.4 °C off. The
+MOD readings above fit the same pattern.
+
+The **WIT 4-15K** has **Battery Average Cell Temperature** only, from the same input 3191
+([#517](https://github.com/0xAHA/Growatt_ModbusTCP/issues/517)). On that unit, with the
+battery's CAN link set to the Pylon protocol, **Battery Temperature** (input 31223) stayed
+frozen while 3191 kept tracking the cells. Its maximum register held a stale value, so the
+WIT has no Max Cell Temperature sensor.
+
 ---
 
 ## MIN TL-XH2 Hybrid (VPP only)

@@ -280,6 +280,16 @@ than the 60 s the other entries wait. They then skipped polls with `Modbus bus b
 take several timeouts on a model that reads many register blocks, so keep the entry's
 **timeout** short, a few seconds, on a shared adapter.
 
+**A sleeping or waking inverter gives the bus up sooner (v2.0.9-b2 or later).** A poll
+now ends at the first register block that gets no reply at all, if that block normally
+answers and nothing else has answered in that poll, as when the inverter has gone to sleep.
+In the first poll after an inverter was unreachable, it ends at the first silent block
+whatever answered before it. One MOD TL3-X waking at dawn answered its live data and then
+ignored its settings reads for over a minute, holding the bus for 91.5 s
+([#515](https://github.com/0xAHA/Growatt_ModbusTCP/issues/515)). The live data from that
+poll is still published, and the rest is read on the next poll. A Modbus error reply counts
+as an answer, so an inverter rejecting an address it does not have is not cut short.
+
 ### WIT: every unit answers on address 1, whatever ShineTools says
 
 Sharing a bus depends on each inverter having its own Modbus address. **On the WIT HU15 the

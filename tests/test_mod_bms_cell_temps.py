@@ -82,10 +82,13 @@ def test_the_mod_xh_map_profiles_offer_them(profile):
 
 
 def test_no_profile_on_another_map_offers_them():
+    """Except the WIT 4-15K, which reads the average alone (test_wit_bms_cell_temp_avg)."""
+    allowed = {"wit_4000_15000tl3": {"bms_cell_temp_avg"}}
     for key, profile in _dp.INVERTER_PROFILES.items():
         if key in OFFERING:
             continue
-        assert not set(FIELDS) & profile.get("sensors", set()), key
+        offered = set(FIELDS) & profile.get("sensors", set())
+        assert offered <= allowed.get(key, set()), key
 
 
 def test_they_land_on_the_battery_device():

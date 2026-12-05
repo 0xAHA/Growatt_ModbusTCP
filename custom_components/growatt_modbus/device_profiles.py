@@ -432,6 +432,11 @@ BATTERY_LIMIT_SENSORS: Set[str] = {
 # the same sensor set as MOD (test_profile_recheck_equivalence), though no MID has read them.
 BMS_CELL_TEMP_SENSORS: Set[str] = {"bms_cell_temp_avg", "bms_cell_temp_max"}
 
+# The WIT 4-15K reads the average alone, input 3191 (#517): on a WIT 15K-HU it tracked the
+# midpoint of the BMS min and max cell temperature at three readings, while 3192 held a
+# stale value.
+WIT_CELL_TEMP_SENSORS: Set[str] = {"bms_cell_temp_avg"}
+
 # Full-charge capacity per cluster, VPP 31219-31220 / 31319-31320 (#482). The MOD TL3-XH
 # map names cluster 1's bms_gauge_fcc, so the existing sensor serves it. Only that map
 # defines these, so only its profiles take this group.
@@ -1202,6 +1207,7 @@ INVERTER_PROFILES = {
             WIT_VPP_STATE_SENSORS |
             WIT_BATTERY_PACK_SENSORS |
             BATTERY_LIMIT_SENSORS |
+            WIT_CELL_TEMP_SENSORS |
             TEMPERATURE_SENSORS |
             STATUS_SENSORS
         ),

@@ -42,7 +42,10 @@ class _Bus:
         self.asleep = False
         self.never_answers: set[int] = set()   # ranges this hardware does not serve
         self.rejects: set[int] = set()         # ranges answered with an exception
+        self.holding_silent = False            # awake on input, ignoring holding reads
+        self.holding_rejects = False
         self.requests: list[int] = []
+        self.holding_requests: list[int] = []
 
     def read_input_registers(self, address, count, device_id=None, **_):
         self.requests.append(address)
@@ -53,8 +56,11 @@ class _Bus:
         return _Ok(count)
 
     def read_holding_registers(self, address, count, device_id=None, **_):
-        if self.asleep:
+        self.holding_requests.append(address)
+        if self.asleep or self.holding_silent:
             raise ModbusIOException("No response received after 3 retries")
+        if self.holding_rejects:
+            return _Rejected()
         return _Ok(count)
 
 
@@ -158,3 +164,73 @@ def test_while_given_up_nothing_reaches_the_bus():
     before = len(bus.requests)
     assert client.read_input_registers(3000, 10) is None
     assert len(bus.requests) == before
+
+
+# --- The first poll after the inverter was unreachable (#515, second report) ----------
+#
+# Waking at dawn, a MOD TL3-X answered its input range and then ignored seven holding
+# reads (export and power control, then the identification reads) at 12 s each: the
+# poll held the bus 91.5 s. Input had replied, so the rule above could not fire.
+
+# Holding reads a wake-up poll makes after read_all_data, in the order the log showed.
+WAKE_HOLDING = [(122, 2), (3, 1), (235, 4), (23, 5), (3000, 15), (9, 3), (125, 8)]
+
+
+def _wake_poll(client, bus):
+    bus.requests.clear()
+    bus.holding_requests.clear()
+    data = client.read_all_data()
+    for start, count in WAKE_HOLDING:
+        client.read_holding_registers(start, count)
+    return data
+
+
+def test_waking_inverter_stops_at_its_first_silent_holding_read():
+    bus = _Bus()
+    bus.holding_silent = True
+    client = _client(bus)
+    client._poll_recovering = True
+    data = _wake_poll(client, bus)
+    assert data is not None, "the input data that did arrive must still be published"
+    assert len(bus.holding_requests) == 1, bus.holding_requests
+
+
+def test_a_normal_poll_is_not_cut_short_by_a_silent_holding_read():
+    """Outside recovery a silent holding range is tried and the poll carries on, so a
+    range a model never serves cannot cost more than the one wake-up poll."""
+    bus = _Bus()
+    bus.holding_silent = True
+    client = _client(bus)
+    _wake_poll(client, bus)
+    assert not client._attempt_silent
+    assert bus.holding_requests[-len(WAKE_HOLDING):] == [s for s, _ in WAKE_HOLDING]
+
+
+def test_a_rejected_holding_read_is_a_reply_while_recovering():
+    bus = _Bus()
+    bus.holding_rejects = True
+    client = _client(bus)
+    client._poll_recovering = True
+    _wake_poll(client, bus)
+    assert not client._attempt_silent
+    assert bus.holding_requests[-len(WAKE_HOLDING):] == [s for s, _ in WAKE_HOLDING]
+
+
+def test_holding_history_is_not_input_history():
+    """Holding 0 answering says nothing about input 0 - the two spaces overlap (rule 2).
+    With no input history a silent input range must not end the attempt."""
+    bus = _Bus()
+    client = _client(bus)
+    client.read_holding_registers(0, 10)
+    bus.asleep = True
+    _poll(client, bus)
+    assert not client._attempt_silent
+    assert any(a >= 3000 for a in bus.requests), bus.requests
+
+
+def test_coordinator_marks_the_attempt_after_a_failed_poll():
+    """The client only knows it is recovering because the coordinator says so."""
+    import pathlib
+    src = (pathlib.Path(__file__).parents[1] / "custom_components" / "growatt_modbus"
+           / "coordinator.py").read_text(encoding="utf-8")
+    assert "self._client._poll_recovering = self._consecutive_failures > 0" in src
