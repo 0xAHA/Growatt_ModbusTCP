@@ -4,6 +4,23 @@
 
 ---
 
+## v2.0.9-b2
+
+Pre-release. Issues: #515, #517
+
+- **Serial: a waking inverter no longer holds the shared bus for a minute and a half**
+  (#515). In the first poll after an inverter was unreachable, the poll ends at the first
+  block that gets no reply, even if its live data already arrived. That data is still
+  published, and the settings are read on the next poll. One MOD TL3-X at dawn ignored its
+  settings reads for 85 s after answering its live data. Thanks @HA-Fredericia for the test
+  log.
+- **New on WIT 4-15K: Battery Average Cell Temperature** (input 3191) (#517). It tracks the
+  midpoint of the warmest and coldest cell, and kept tracking the cells on a WIT 15K-HU where
+  Battery Temperature stayed frozen with the battery's CAN link on the Pylon protocol. Thanks
+  @Wojak129.
+
+---
+
 ## v2.0.9-b1
 
 Pre-release. Issues: #515, #516, #517, #518
