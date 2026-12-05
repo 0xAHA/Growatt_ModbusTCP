@@ -213,7 +213,7 @@ that model has, for most entries, never been verified against hardware. See
 | 30212 | Active power S (V2.03) | RW | UINT16 | 0.1kW | 1 | [0, rated power/3], Default (V2.04): rated power/3 |
 | 30213 | Active power T (V2.03) | RW | UINT16 | 0.1kW | 1 | [0, rated power/3], Default (V2.04): rated power/3 |
 | 30214 | Single phase active power control enable (V2.03) | RW | UINT16 | - | 1 | 0: not enabled, 1: enable, Default: 0 |
-| 30215 | AC charge power max limitation (V2.03) | RW | UINT16 | 0.1kW | 1 | [0, rated power], Default: no limit — active only when 30410 is enabled. V2.04 range: [0,65535], 65535 = not limited |
+| 30215 | AC charge power max limitation (V2.03) | RW | UINT16 | 0.1kW | 1 | [0, rated power], Default: no limit — active only when 30410 is enabled. V2.04 range: [0,65535], 65535 = not limited. **0 is a 0 kW limit, not "no limit"**: confirmed by Growatt support for a WIT 100K-HU (V2.03), which charged at ~150-300 W with 30215 = 0 and ~4.2 kW with 30215 = 100 ([#349](https://github.com/0xAHA/Growatt_ModbusTCP/issues/349)) |
 | 30216 | AC charge power max limitation II (V2.04) | RW | UINT16 | 0.1kW | 1 | [0,65535], 65535 = not limited. The lower of 30215 and 30216 applies. Not stored |
 | 30217 | Reserve | RW | UINT16 | - | 33 | - |
 | 30250 | Diesel engine rated power (V2.03) | RW | UINT16 | 0.1kW | 1 | [0,10000], Default: inverter rated power |
