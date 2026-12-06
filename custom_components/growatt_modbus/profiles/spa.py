@@ -251,8 +251,11 @@ SPA_3000_6000_TL_BL = {
         # V1.39 marks 1044 R. SPA2 (#510) read 0 / 1 / 0 as Load First / Battery First /
         # Load First were set in Shine, so the register reflects the mode in force. On
         # 2026-11-28 SPA2 accepted FC06 writes of 1 and 0, each read back independently; an
-        # earlier write of 1 did not persist, cause unknown. Marked RW so the
-        # (disabled-by-default) Priority Mode select is offered.
+        # earlier write of 1 did not persist, cause unknown. On 2026-12-06 Battery First set
+        # through the select, inside an enabled Battery First window, read back 1 and the
+        # battery charged at 2.77 kW; Load First restored read 0. Enabling Battery First
+        # Period 1 alone also moved 1044 to 1, so it follows the mode in force. Marked RW so
+        # the Priority Mode select is offered.
         1044: {'name': 'priority_mode', 'scale': 1, 'unit': '', 'access': 'RW',
                'desc': 'Priority mode: read-back and FC06 write confirmed on SPA2 (#510)',
                'values': {0: 'Load First', 1: 'Battery First', 2: 'Grid First'}},

@@ -153,6 +153,18 @@ RATE_LIMITED_MESSAGE = (
 )
 
 
+def read_back_note(client) -> str:
+    """How the last verified write's read-back went, for the caller's success log line.
+
+    write_register_verified reports an unreadable read-back as success, so as not to fail
+    a write the inverter acknowledged. The log line used to call that "verified" straight
+    after the debug line saying it could not be read back (#515).
+    """
+    if getattr(client, 'last_write_read_back', 'match') == 'unreadable':
+        return "not read back"
+    return "verified"
+
+
 class ModbusWriteError(Exception):
     """Raised for a failed Modbus operation - not only writes.
 
@@ -1792,10 +1804,11 @@ class GrowattModbus:
         # Ending a poll attempt early on an inverter that has gone quiet (#515). See
         # _note_attempt_outcome().
         self._ranges_answered: set = set()   # input starts, and ('holding', start), that replied
-        self._attempt_heard = False          # anything replied in this read_all_data attempt
+        self._attempt_heard = False          # anything replied in this poll attempt
         self._attempt_silent = False         # attempt given up - no further bus traffic
+        self._in_poll_attempt = False        # between begin_ and end_poll_attempt()
         self._last_read_outcome = None       # 'data' | 'exception' | 'silent' | None
-        self._poll_recovering = False        # set by the coordinator: last poll failed
+        self._poll_recovering = False        # set by the coordinator: still waking up
 
         # Battery register range detection (VPP vs fallback)
         self._battery_register_range = None  # 'vpp' or 'fallback' - determined on first read
@@ -2109,16 +2122,47 @@ class GrowattModbus:
             time.sleep(sleep_time)
         self.last_read_time = time.time()
     
+    def begin_poll_attempt(self) -> None:
+        """Start a poll attempt (#515). Call with the bus held for the whole attempt."""
+        self._attempt_heard = False
+        self._attempt_silent = False
+        self._in_poll_attempt = True
+
+    def end_poll_attempt(self) -> bool:
+        """End the poll attempt; True if it was cut short. Call before releasing the bus.
+
+        Giving an attempt up must not outlive it. A write's own reads - the check before
+        it and the read-back after it - wait for the bus while the poll holds it, then
+        run once the poll is over. When the flag survived the poll they were answered
+        None without being sent: the write went out unchecked, and its read-back reported
+        "comm error" for a register nobody had asked (#515).
+        """
+        cut_short = self._attempt_silent
+        self._in_poll_attempt = False
+        self._attempt_silent = False
+        self._attempt_heard = False
+        return cut_short
+
+    def _attempt_given_up(self) -> bool:
+        """True inside a poll attempt that has been given up. Call with the bus held.
+
+        The poll holds the bus for its whole attempt, so a read that has the bus while an
+        attempt is open is the poll's own. Checked under the lock for that reason: a
+        write's read that queued for the bus during the poll is checked after it.
+        """
+        if getattr(self, '_in_poll_attempt', False) and getattr(self, '_attempt_silent', False):
+            self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
+            return True
+        return False
+
     def read_input_registers(self, start_address: int, count: int, log_errors: bool = True) -> Optional[list]:
         """Read registers, holding the bus for the transaction (#398)."""
-        if getattr(self, '_attempt_silent', False):
-            # This attempt has been given up (#515): answer without touching the bus.
-            self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
-            return None
-        self._last_read_outcome = None
         with self._bus("read"):
+            if self._attempt_given_up():
+                return None  # this attempt has been given up (#515): no bus traffic
+            self._last_read_outcome = None
             registers = self._read_input_registers_locked(start_address, count, log_errors)
-        self._note_attempt_outcome(start_address)
+            self._note_attempt_outcome(start_address)
         return registers
 
     def _note_attempt_outcome(self, start_address: int, space: str = 'input') -> None:
@@ -2139,13 +2183,19 @@ class GrowattModbus:
         - nothing else has replied in this attempt. A Modbus error reply is a reply: the
           inverter is awake and rejecting the address (#361), which is not this case.
 
-        Or, in the first poll after a failed one (the coordinator sets _poll_recovering),
-        at the first block that gets no reply at all, whatever answered before it. An
+        Or, while the inverter is waking up (the coordinator sets _poll_recovering), at
+        the first block that gets no reply at all, whatever answered before it. An
         inverter that is just waking can answer its input range and then ignore every
         holding read for over a minute: one MOD TL3-X held the bus 91.5 s that way, seven
-        holding reads at 12 s each, after its input range had replied. Normal polls are
-        not affected, so a range that never answers costs at most that one poll; the
-        identification reads it skips are retried while they have learned nothing.
+        holding reads at 12 s each, after its input range had replied. It stayed
+        half-awake for minutes, and the polls after the first chained timeouts again -
+        61 s and 84 s - so waking lasts until a poll gets through with no silent block,
+        or 15 minutes, whichever is first. The cap bounds what a range a model never
+        serves can cost: cut short for those minutes after an outage, never for ever.
+        The identification reads a cut-short poll skips are retried on the next poll.
+
+        Only inside a poll attempt. A write's own reads are not part of one, and are
+        neither cut short nor able to cut a poll short.
 
         Input and holding addresses overlap (input 43 is not holding 43), so holding
         reads are recorded as ('holding', start).
@@ -2159,10 +2209,12 @@ class GrowattModbus:
             self._ranges_answered.add(key)
             self._attempt_heard = True
         elif outcome == 'silent':
+            if not getattr(self, '_in_poll_attempt', False):
+                return
             if not self._attempt_heard and key in self._ranges_answered:
                 reason = "which normally answers"
             elif getattr(self, '_poll_recovering', False):
-                reason = "in the first poll after the inverter was unreachable"
+                reason = "while the inverter is still waking up after being unreachable"
             else:
                 return
             self._attempt_silent = True
@@ -2298,14 +2350,12 @@ class GrowattModbus:
     
     def read_holding_registers(self, start_address: int, count: int) -> Optional[list]:
         """Read registers, holding the bus for the transaction (#398)."""
-        if getattr(self, '_attempt_silent', False):
-            # This attempt has been given up (#515): answer without touching the bus.
-            self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
-            return None
-        self._last_read_outcome = None
         with self._bus("read"):
+            if self._attempt_given_up():
+                return None  # this attempt has been given up (#515): no bus traffic
+            self._last_read_outcome = None
             registers = self._read_holding_registers_locked(start_address, count)
-        self._note_attempt_outcome(start_address, 'holding')
+            self._note_attempt_outcome(start_address, 'holding')
         return registers
 
     def _read_holding_registers_locked(self, start_address: int, count: int) -> Optional[list]:
@@ -4758,6 +4808,7 @@ class GrowattModbus:
         expected = value & 0xFFFF
         delay = WRITE_VERIFY_DELAY
         last_seen = None
+        self.last_write_read_back = 'match'
 
         for attempt in range(WRITE_VERIFY_MAX_RETRIES):
             time.sleep(delay)
@@ -4768,6 +4819,9 @@ class GrowattModbus:
                     "[WRITE VERIFY] Could not read back register %d (comm error) - "
                     "treating as unverifiable", register,
                 )
+                # Not a failure, so (True, True) - but not a confirmation either, and the
+                # caller's log line must not call it one (#515).
+                self.last_write_read_back = 'unreadable'
                 return (True, True)  # Don't fail the write on a read error
 
             last_seen = read_back[0]
@@ -4785,6 +4839,7 @@ class GrowattModbus:
             # Not there yet. Give it longer before looking again rather than writing again.
             delay = min(delay * 2, WRITE_VERIFY_MAX_DELAY)
 
+        self.last_write_read_back = 'mismatch'
         # Never settled. The write was accepted at the Modbus level and the register still
         # does not hold it, which is the silent-rejection case (#400) or an override.
         logger.warning(

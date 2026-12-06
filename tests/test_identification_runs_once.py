@@ -67,12 +67,12 @@ def test_the_flag_starts_false():
 def test_the_flag_is_set_from_what_was_learned_not_from_the_serial():
     body = ast.unparse(_identification())
 
-    assert "self._identification_complete = any(" in body, (
+    assert "learned = any(" in body, (
         "the completion flag is no longer derived from what was read"
     )
     for field in ("self._serial_number", "self._firmware_version",
                   "self._inverter_type", "self._protocol_version"):
-        assert field in body.split("_identification_complete = any(")[1][:400], (
+        assert field in body.split("learned = any(")[1][:400], (
             f"{field} is not counted towards identification being complete"
         )
 
@@ -84,7 +84,7 @@ def test_learning_nothing_leaves_it_incomplete():
     Evaluated against the real expression rather than a reimplementation of it.
     """
     body = ast.unparse(_identification())
-    expression = "any((" + body.split("_identification_complete = any((")[1].split("))")[0] + "))"
+    expression = "any((" + body.split("learned = any((")[1].split("))")[0] + "))"
 
     class _Coordinator:
         _serial_number = None
@@ -105,7 +105,7 @@ def test_learning_any_one_thing_completes_it(learned):
     """The reporter's case is `_firmware_version` alone: serial blank, firmware YE1.0.
     Any single answer is enough to stop asking."""
     body = ast.unparse(_identification())
-    expression = "any((" + body.split("_identification_complete = any((")[1].split("))")[0] + "))"
+    expression = "any((" + body.split("learned = any((")[1].split("))")[0] + "))"
 
     class _Coordinator:
         _serial_number = None
@@ -125,7 +125,7 @@ def test_a_blank_serial_does_not_count_as_learned():
     """The exact value the reporter's inverter returns. An empty string is falsy, which is
     why the old guard failed - the flag must not be fooled by it either."""
     body = ast.unparse(_identification())
-    expression = "any((" + body.split("_identification_complete = any((")[1].split("))")[0] + "))"
+    expression = "any((" + body.split("learned = any((")[1].split("))")[0] + "))"
 
     class _Coordinator:
         _serial_number = ""          # what register 23/3000 answers on that WIT
@@ -134,3 +134,77 @@ def test_a_blank_serial_does_not_count_as_learned():
         _protocol_version = None
 
     assert eval(expression, {}, {"self": _Coordinator()}) is False
+
+
+# --- A poll cut short is not an answer (#515) ------------------------------------------
+#
+# A waking MOD TL3-X answered its input range and went silent on its first holding read,
+# so the poll was cut short and every identification read came back None unsent. The
+# protocol version then fell back to "Protocol Legacy", which counted as learning
+# something: model, serial and firmware stayed "unknown" and were never asked again.
+
+import logging
+
+
+def _run_identification(client_gave_up: bool, answers: dict):
+    ns = {
+        "REGISTER_MAPS": {"MOD": {"name": "MOD TL3-X", "holding_registers": {}}},
+        "_LOGGER": logging.getLogger("test"),
+        "decode_firmware_build": lambda regs: None,
+        "decode_bcu_version": lambda regs: None,
+    }
+    exec(compile(ast.Module(body=[_identification()], type_ignores=[]), "coordinator",
+                 "exec"), ns)
+
+    class _Client:
+        _attempt_silent = client_gave_up
+
+    class _Coordinator:
+        _client = _Client()
+        _register_map_key = "MOD"
+        _serial_number = None
+        _firmware_version = None
+        _inverter_type = None
+        _protocol_version = None
+        _model_name = None
+        _identification_complete = False
+        _device_info_pending = False
+
+        def _read_holding(self, start, count):
+            return answers.get(start)
+
+        def _registers_to_ascii(self, regs):
+            return "".join(chr(r) for r in regs if r)
+
+        def _parse_model_name(self, inverter_type, profile):
+            return inverter_type
+
+        def _check_inverter_clock(self, profile):
+            pass
+
+    coordinator = _Coordinator()
+    ns["_read_device_identification"](coordinator)
+    return coordinator
+
+
+def test_a_cut_short_poll_leaves_identification_to_the_next_one():
+    coordinator = _run_identification(client_gave_up=True, answers={})
+    assert coordinator._identification_complete is False, (
+        "identified as unknown from reads that were never sent"
+    )
+
+
+def test_a_whole_poll_that_learns_only_the_protocol_still_completes():
+    """Unchanged outside #515: an awake inverter that answers nothing but is not cut
+    short has said what it will say (#438)."""
+    coordinator = _run_identification(client_gave_up=False, answers={})
+    assert coordinator._identification_complete is True
+
+
+def test_a_later_poll_identifies_it():
+    first = _run_identification(client_gave_up=True, answers={})
+    assert not first._identification_complete
+    second = _run_identification(client_gave_up=False,
+                                 answers={9: [ord("D"), ord("L"), ord("1")]})
+    assert second._identification_complete is True
+    assert second._firmware_version == "DL1"

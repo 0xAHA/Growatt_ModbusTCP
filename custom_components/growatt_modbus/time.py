@@ -15,7 +15,7 @@ from .tou_packing import publish as tou_publish
 from .const import DOMAIN, WRITABLE_REGISTERS, CONF_REGISTER_MAP, get_device_type_for_control, DEVICE_TYPE_BATTERY, MOD_TOU_PERIODS, TOU_LOCKED_MESSAGE
 from .coordinator import GrowattModbusCoordinator
 from .entity import GrowattEntity
-from .growatt_modbus import ModbusWriteError, RATE_LIMITED_MESSAGE
+from .growatt_modbus import ModbusWriteError, RATE_LIMITED_MESSAGE, read_back_note
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -329,8 +329,9 @@ class GrowattGenericTime(GrowattEntity, TimeEntity):
         if write_ok:
             if verified:
                 _LOGGER.info(
-                    "Set %s to %s (raw=0x%04X=%d, verified)",
+                    "Set %s to %s (raw=0x%04X=%d, %s)",
                     self._control_name, value.strftime("%H:%M"), raw_value, raw_value,
+                    read_back_note(self.coordinator.modbus_client),
                 )
             else:
                 _LOGGER.warning(

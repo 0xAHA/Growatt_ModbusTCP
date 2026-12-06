@@ -4,6 +4,32 @@
 
 ---
 
+## v2.0.9-b3
+
+Pre-release. Issues: #515, #510
+
+- **Serial: an inverter that wakes slowly no longer holds the shared bus** (#515). The
+  waking state, in which a poll ends at its first block with no reply, now lasts until a
+  poll gets no timeouts or 15 minutes have passed. One MOD TL3-X stayed half-awake for nine
+  minutes after its first answer, with polls of up to 84 s.
+- **Writes during a wake-up run in full** (#515). In b2, a write made while its inverter was
+  waking skipped its check before writing and its read-back without sending either.
+- **Model, serial and firmware are read once the inverter is fully awake** (#515). In b2 a
+  cut-short first poll could leave them "unknown" until Home Assistant restarted.
+- A write whose read-back could not be read now logs "not read back" instead of "verified".
+- **SPA 3000-6000 TL-BL: Priority Mode is enabled by default** (#510). Battery First set
+  over Modbus, inside an enabled window, was seen charging the battery on a SPA3000TL-BL.
+  Installs that already have the select keep it disabled until you enable it.
+- **Time period Enable selects and AC Charge Enable no longer re-send an unchanged value**
+  (#510). They read the register first, as the number controls already do, so an automation
+  that re-applies them does not spend EEPROM writes. Applies to every profile that offers
+  these selects.
+
+Thanks @HA-Fredericia for a second dawn log, with a write timed into the wake-up, and
+@asmith-localphone for the SPA Battery First charging test.
+
+---
+
 ## v2.0.9-b2
 
 Pre-release. Issues: #515, #517

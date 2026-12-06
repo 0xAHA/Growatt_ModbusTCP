@@ -23,7 +23,7 @@ from .const import (
 )
 from .coordinator import GrowattModbusCoordinator
 from .entity import GrowattEntity
-from .growatt_modbus import ModbusWriteError, RATE_LIMITED_MESSAGE
+from .growatt_modbus import ModbusWriteError, RATE_LIMITED_MESSAGE, read_back_note
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -695,7 +695,8 @@ class GrowattGenericNumber(GrowattEntity, NumberEntity):
         elif write_ok:
             self._unstored_write = None
             if verified:
-                _LOGGER.info("Set %s to %.1f (raw=%d, verified)", self._control_name, value, raw_value)
+                _LOGGER.info("Set %s to %.1f (raw=%d, %s)", self._control_name, value, raw_value,
+                             read_back_note(self.coordinator.modbus_client))
             else:
                 # Two quite different causes, and the message used to name only the
                 # first. A MIN TL-XH accepts high SOC limits and silently discards low
@@ -785,7 +786,8 @@ class GrowattExportLimitPowerNumber(GrowattEntity, NumberEntity):
 
         if write_ok:
             if verified:
-                _LOGGER.info("Set export_limit_power to %.1f%% (raw=%d, verified)", value, raw_value)
+                _LOGGER.info("Set export_limit_power to %.1f%% (raw=%d, %s)", value, raw_value,
+                             read_back_note(self.coordinator.modbus_client))
             else:
                 _LOGGER.warning("export_limit_power: write succeeded but value reverted (possible cloud override)")
             self.coordinator.track_write(register, raw_value, 'export_limit_power')
@@ -861,7 +863,8 @@ class GrowattActivePowerRateNumber(GrowattEntity, NumberEntity):
 
         if write_ok:
             if verified:
-                _LOGGER.info("Set active_power_rate to %d%% (verified)", raw_value)
+                _LOGGER.info("Set active_power_rate to %d%% (%s)", raw_value,
+                             read_back_note(self.coordinator.modbus_client))
             else:
                 _LOGGER.warning("active_power_rate: write succeeded but value reverted (possible cloud override)")
             self.coordinator.track_write(register, raw_value, 'active_power_rate')

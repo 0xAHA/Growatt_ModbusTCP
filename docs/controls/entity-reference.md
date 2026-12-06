@@ -14,6 +14,8 @@ Two fundamentally different control models are used across the supported inverte
 
 All writes use **read-back verification** — after writing, the integration reads the register back to confirm the value stuck. If a ShineWiFi dongle overwrites the value on the next poll cycle, a persistent notification is shown in the HA UI.
 
+Most stored settings are also **read before they are written**, and a value the inverter already holds is not sent, so an automation that re-applies the same setting does not spend EEPROM writes. This covers the number controls (rates, SOC limits), the time period start/end times, the time period **Enable** selects, AC Charge Enable and the SPA Priority Mode (from v2.0.9-b3 for the Enable selects and AC Charge Enable). It cannot stop a write that *changes* the value.
+
 ### Persistent Holding Register Writes (SPH, SPF, MOD)
 
 - **How it works:** Write a value to a Modbus holding register. The setting takes effect immediately and persists until changed again — it survives inverter restarts.
@@ -1011,18 +1013,21 @@ Seen on two MOD TL3-X with holding 2 = `65535`
 
 | Entity | Type | Register | Notes |
 |---|---|---|---|
-| Priority Mode | Select | Holding 1044 | Load First (0), Battery First (1), Grid First (2). **Disabled by default** |
+| Priority Mode | Select | Holding 1044 | Load First (0), Battery First (1), Grid First (2). Enabled by default from v2.0.9-b3 |
 | Extra Inverter Power | Sensor | Input 2102/2103 | Power measured by the CT2 clamp, usually on a second, AC-coupled PV inverter's output |
 
 **Priority Mode.** The protocol lists holding 1044 as read-only. On a SPA3000TL-BL it read
 `0`, `1`, `0` while Load First, Battery First and Load First were set in Shine, so it shows the
 mode in force ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)). The same unit
 then accepted Modbus writes of Battery First and Load First, and each one read back correctly.
-The select still starts disabled, for two reasons. One earlier Battery First write did not
-stick, and nobody knows why yet. Nobody has yet watched the inverter run in a mode that was set
-over Modbus. Enable it under the inverter device's entity settings. If a write does not stick,
-the log shows a warning that the value reverted. Battery First and Grid First only act inside an
-enabled time window for that mode.
+Battery First set from the select, inside an enabled Battery First window, made the battery
+charge from the grid, and Load First stopped it again. Enabling Battery First Period 1 on its
+own also moves 1044 to Battery First. One earlier Battery First write did not stick, cause
+unknown; if a write does not stick, the log shows a warning that the value reverted. Battery
+First and Grid First only act inside an enabled time window for that mode.
+
+The select was disabled by default until v2.0.9-b3. An install that already had it keeps it
+disabled; enable it under the inverter device's entity settings.
 
 1044 is a stored setting. Selecting the mode the inverter is already in sends nothing: the
 select reads the register first and skips the write. An automation that sets the mode on every

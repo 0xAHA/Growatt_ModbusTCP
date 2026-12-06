@@ -54,6 +54,9 @@ _LOGGER = logging.getLogger(__name__)
 # Direct (non-hub) poll: attempts per poll while the inverter is answering, and the
 # pause between them, taken with the bus released (#501).
 DIRECT_POLL_ATTEMPTS = 3
+# Longest a waking inverter's polls are cut short at their first silent block, counted
+# from its first answer (#515). One MOD TL3-X stayed half-awake for about nine minutes.
+WAKE_RECOVERY_MAX_S = 15 * 60
 DIRECT_POLL_RETRY_DELAY = 3  # seconds
 
 # Floor for how long a tracked write stays pending verification (Issue #358).
@@ -231,6 +234,12 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
         # Adaptive polling for offline inverters
         self._consecutive_failures = 0
         self._failure_threshold = 5  # After 5 failures, slow down polling
+
+        # Waking up after being unreachable (#515): from a failed poll until a poll gets
+        # through with no silent block, or WAKE_RECOVERY_MAX_S after the inverter first
+        # answered. See _fetch_data.
+        self._waking = False
+        self._waking_answered_at: float | None = None
 
         # An entry that has NEVER had a successful read is a different condition from one
         # that was working and stopped, and only the first points at configuration (#424).
@@ -1877,16 +1886,27 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
         # keeps the bus from everything else. It costs at most one poll interval of
         # recovery after a genuine glitch.
         attempts = 1 if self._consecutive_failures > 0 else DIRECT_POLL_ATTEMPTS
-        # The same fact tells the client to end this attempt at its first silent block:
-        # an inverter just waking can answer its input range and ignore every holding
-        # read for a minute or more (#515).
-        self._client._poll_recovering = self._consecutive_failures > 0
+        # The same fact starts the waking-up state, in which the client ends an attempt
+        # at its first silent block: an inverter just waking can answer its input range
+        # and ignore every holding read for a minute or more (#515). It lasts past the
+        # first answer - see _note_wake_progress.
+        if self._consecutive_failures > 0:
+            self._waking = True
+            self._waking_answered_at = None
+        self._client._poll_recovering = self._waking
         for attempt in range(attempts):
             if attempt:
                 time.sleep(DIRECT_POLL_RETRY_DELAY)  # bus released - see above
+            cut_short = False
             try:
                 with self._client._bus("poll"):
-                    data = self._fetch_data_direct(attempt + 1, attempts)
+                    # Scoped to the attempt, and ended before the bus is released, so a
+                    # write's reads queued behind the poll are never treated as its own.
+                    self._client.begin_poll_attempt()
+                    try:
+                        data = self._fetch_data_direct(attempt + 1, attempts)
+                    finally:
+                        cut_short = self._client.end_poll_attempt()
             except ModbusWriteError as err:
                 _LOGGER.warning(
                     "Modbus bus busy for %s - skipping this poll: %s",
@@ -1894,8 +1914,31 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
                 )
                 return None
             if data is not None:
+                self._note_wake_progress(cut_short)
                 return data
         return None
+
+    def _note_wake_progress(self, cut_short: bool) -> None:
+        """End the waking-up state once a poll gets through cleanly (#515).
+
+        A MOD TL3-X answered its first poll after dawn and then stayed half-awake for
+        about nine minutes: its next polls took 61, 31 and 84 s, chaining 12 s timeouts,
+        and the 84 s one held the bus past the other entry's 60 s lock timeout. So the
+        state is not over at the first answer, but at the first poll with no silent block.
+
+        Capped at WAKE_RECOVERY_MAX_S from the first answer. A model whose map includes a
+        range it never serves has a silent block in every poll, and would otherwise stop
+        at it for good; with the cap it stops there only for those minutes after an
+        outage.
+        """
+        if not self._waking:
+            return
+        now = time.monotonic()
+        if self._waking_answered_at is None:
+            self._waking_answered_at = now
+        if not cut_short or now - self._waking_answered_at >= WAKE_RECOVERY_MAX_S:
+            self._waking = False
+            self._waking_answered_at = None
 
     def _fetch_data_direct(self, attempt: int = 1, attempts: int = 1) -> GrowattData | None:
         """One poll attempt over a connection this client owns outright. Bus already held.
@@ -2263,14 +2306,28 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
             # and is asked again on the next poll until it wakes. One that answers some of
             # them has told us what it is going to tell us, and asking again forever buys
             # a serial number that is never coming.
-            self._identification_complete = any((
+            #
+            # Except when the poll was cut short (#515). Its skipped reads come back None
+            # without being sent, and the protocol version then falls back to "Legacy" -
+            # which counts as learning something. A MOD TL3-X waking at dawn was
+            # "identified" as model, serial and firmware unknown on its first poll and
+            # never asked again.
+            cut_short = bool(getattr(self._client, '_attempt_silent', False))
+            learned = any((
                 self._serial_number,
                 self._firmware_version,
                 self._inverter_type,
                 self._protocol_version,
             ))
+            self._identification_complete = learned and not cut_short
             if self._identification_complete:
                 self._device_info_pending = True
+            if cut_short:
+                _LOGGER.info(
+                    "Inverter identification skipped - the inverter is still waking up; "
+                    "it will be read on the next poll"
+                )
+                return
 
             # Consolidated identification summary — replaces scattered debug lines
             # with one INFO-level line visible in the default HA log.

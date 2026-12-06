@@ -32,7 +32,7 @@ from .const import (
 )
 from .coordinator import GrowattModbusCoordinator
 from .entity import GrowattEntity
-from .growatt_modbus import ModbusWriteError, RATE_LIMITED_MESSAGE
+from .growatt_modbus import ModbusWriteError, RATE_LIMITED_MESSAGE, read_back_note
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -419,7 +419,8 @@ class GrowattGenericSelect(GrowattEntity, SelectEntity):
 
         if write_ok:
             if verified:
-                _LOGGER.info("Set %s to %s (value=%d, verified)", self._control_name, option, value)
+                _LOGGER.info("Set %s to %s (value=%d, %s)", self._control_name, option, value,
+                             read_back_note(self.coordinator.modbus_client))
             else:
                 _LOGGER.warning(
                     "%s: write succeeded but value reverted. Possible causes: "
@@ -1131,7 +1132,8 @@ class GrowattAllowGridChargeSelect(GrowattEntity, SelectEntity):
             raise HomeAssistantError(RATE_LIMITED_MESSAGE.format(name='allow_grid_charge'))
         if write_ok:
             if verified:
-                _LOGGER.info("Set allow_grid_charge to %s (value=%d, verified)", option, value)
+                _LOGGER.info("Set allow_grid_charge to %s (value=%d, %s)", option, value,
+                             read_back_note(self.coordinator.modbus_client))
             else:
                 _LOGGER.warning(
                     "allow_grid_charge: write succeeded but value reverted. "

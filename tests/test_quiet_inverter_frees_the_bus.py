@@ -74,7 +74,10 @@ def _client(bus: _Bus):
 
 
 def _poll(client, bus):
+    """One poll attempt, as the coordinator runs it. Left open so the test can look at
+    the attempt's state; the next _poll opens a fresh one."""
     bus.requests.clear()
+    client.begin_poll_attempt()
     return client.read_all_data()
 
 
@@ -179,6 +182,7 @@ WAKE_HOLDING = [(122, 2), (3, 1), (235, 4), (23, 5), (3000, 15), (9, 3), (125, 8
 def _wake_poll(client, bus):
     bus.requests.clear()
     bus.holding_requests.clear()
+    client.begin_poll_attempt()
     data = client.read_all_data()
     for start, count in WAKE_HOLDING:
         client.read_holding_registers(start, count)
@@ -228,9 +232,98 @@ def test_holding_history_is_not_input_history():
     assert any(a >= 3000 for a in bus.requests), bus.requests
 
 
-def test_coordinator_marks_the_attempt_after_a_failed_poll():
-    """The client only knows it is recovering because the coordinator says so."""
+def test_coordinator_tells_the_client_it_is_waking():
+    """The client only knows it is recovering because the coordinator says so. The
+    state itself is tested in test_direct_poll_releases_bus.py."""
     import pathlib
     src = (pathlib.Path(__file__).parents[1] / "custom_components" / "growatt_modbus"
            / "coordinator.py").read_text(encoding="utf-8")
-    assert "self._client._poll_recovering = self._consecutive_failures > 0" in src
+    assert "self._client._poll_recovering = self._waking" in src
+
+
+# --- A write is not part of the poll (#515, third report) -----------------------------
+#
+# A write called during a wake-up poll waited for the bus, then ran its own reads after
+# the poll had been cut short. The "given up" flag outlived the poll, so the check before
+# the write and the read-back after it were answered None without being sent, and the
+# log said "Could not read back register 3 (comm error)" and then "verified".
+
+import threading
+import time
+
+
+def test_a_write_after_a_cut_short_poll_reads_the_bus():
+    bus = _Bus()
+    bus.holding_silent = True
+    client = _client(bus)
+    client._poll_recovering = True
+    _wake_poll(client, bus)
+    assert client.end_poll_attempt() is True, "the poll was cut short"
+
+    bus.holding_silent = False
+    bus.holding_requests.clear()
+    assert client.read_holding_registers(2, 1) is not None
+    assert bus.holding_requests == [2]
+
+
+def test_a_read_queued_behind_the_poll_is_not_skipped():
+    """The field case exactly: the write's first read asked for the bus while the poll
+    held it, and got it only after the poll had given up."""
+    bus = _Bus()
+    bus.holding_silent = True
+    client = _client(bus)
+    client._poll_recovering = True
+    got = {}
+
+    with client._bus("poll"):
+        _wake_poll(client, bus)
+        assert client._attempt_silent
+        bus.holding_silent = False     # the inverter answers by the time the write runs
+        writer = threading.Thread(
+            target=lambda: got.setdefault("regs", client.read_holding_registers(2, 1))
+        )
+        writer.start()
+        time.sleep(0.2)
+        assert "regs" not in got, "the read did not wait for the poll"
+        client.end_poll_attempt()
+    writer.join(5)
+
+    assert got["regs"] is not None, "skipped as if it were part of the given-up poll"
+    assert bus.holding_requests[-1] == 2
+
+
+def test_a_silent_read_outside_a_poll_gives_nothing_up():
+    """The write's own read timing out must not cut short the reads after it - nor say
+    it is ending a poll."""
+    bus = _Bus()
+    client = _client(bus)
+    client._poll_recovering = True
+    bus.holding_silent = True
+    assert client.read_holding_registers(2, 1) is None
+    assert not client._attempt_silent
+
+    bus.holding_silent = False
+    bus.holding_requests.clear()
+    assert client.read_holding_registers(3, 1) is not None
+    assert bus.holding_requests == [3]
+
+
+def _verified_write(monkeypatch, bus):
+    monkeypatch.setattr(_gm, "WRITE_VERIFY_DELAY", 0)
+    client = _client(bus)
+    client.write_register = lambda register, value, **_: True
+    return client, client.write_register_verified(3, 0)
+
+
+def test_an_unreadable_read_back_is_not_called_verified(monkeypatch):
+    bus = _Bus()
+    bus.holding_silent = True
+    client, result = _verified_write(monkeypatch, bus)
+    assert result == (True, True), "an unreadable read-back still does not fail the write"
+    assert _gm.read_back_note(client) == "not read back"
+
+
+def test_a_matching_read_back_is_verified(monkeypatch):
+    client, result = _verified_write(monkeypatch, _Bus())   # reads back 0, as written
+    assert result == (True, True)
+    assert _gm.read_back_note(client) == "verified"
