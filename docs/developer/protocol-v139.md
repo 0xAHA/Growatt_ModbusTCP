@@ -1590,7 +1590,7 @@ sleep both disabled. Which change caused that is not established.
 | 3174 | Ibb | BUCK-BOOST current | 0.1A | |
 | 3175 | Illc | LLC current | 0.1A | |
 | 3176 | TempA | Temperature A | 0.1C | |
-| 3177 | TempB | Temperature B | 0.1C | |
+| 3177 | TempB | Temperature B | 0.1C | Mapped as DC-DC Temperature B on MOD/MID TL3-XH. MOD 10KTL3-HU (#517): ShineTools "Temperature A / B" = 0.0 / 20.9 °C, 3176 / 3177 = 0 / 210 minutes later; 3177 = 21.0 °C against 3191 = 23.7 °C, so it is not the cell average |
 | 3178 | Pdischr H | Discharge power (high) | 0.1W | |
 | 3179 | Pdischr L | Discharge power (low) | 0.1W | |
 | 3180 | Pchr H | Charge power (high) | 0.1W | |
@@ -1606,7 +1606,7 @@ sleep both disabled. Which change caused that is not established.
 | 3190 | BmsMinVoltCellNo | BMS min voltage cell number | — | |
 | 3191 | BmsBatteryAvgTemp | BMS battery average temperature | — | 0.1 °C on a MOD 10KTL3-HU with APX: 20.3 / 19.1 / 22.6 °C at three operating points, always between 3193 and 3192; all of 3189-3195 read 0 with the BMS asleep (#517). It is the midpoint (max + min) / 2, not a mean: within 0.1 °C of (3192 + 3193) / 2 at all three MOD readings, and of the BMS's own min/max on a WIT 15K-HU (DTC 5603, JK BMS, Pylon LV CAN) at three readings: 22.8/21.4/23.2 vs 22.70/21.45/23.25. On that WIT 3192, 3218 and 31224 held a stale 17.1 °C and 3193 read 0 |
 | 3192 | BmsMaxCellTemp | BMS max cell temperature | 0.1C | Confirmed as the maximum on the same unit (#517) |
-| 3193 | BmsBatteryAvgTemp2 | BMS battery average temperature (2) | 0.1C | Label looks garbled: below 3191 at all three #517 readings, so likely the minimum; not mapped until checked against the app |
+| 3193 | BmsBatteryAvgTemp2 | BMS battery average temperature (2) | 0.1C | Label looks garbled: below 3191 at all three #517 readings, so likely the minimum; not mapped until checked against the app. A fourth reading fits too (3191 = 23.7 against a 3192/3193 midpoint of 23.55 °C), but ShineTools shows no minimum to compare with |
 | 3194 | BmsMaxCellTemp2 | BMS max cell temperature (2) | — | |
 | 3195 | BmsBatteryAvgTemp3 | BMS battery average temperature (3) | — | |
 | 3196 | BmsMaxSOC | BMS max SOC | 1% | |

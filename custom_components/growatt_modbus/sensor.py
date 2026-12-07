@@ -660,6 +660,16 @@ SENSOR_DEFINITIONS = {
         "attr": "dcdc_temp",
         "condition": lambda data: hasattr(data, 'dcdc_temp'),
     },
+    # MOD/MID input 3177 (BDC TempB). No hasattr condition: the field is a dataclass
+    # field, so one would be decorative - the profile sensor set is the filter (#517).
+    "dcdc_temp_b": {
+        "name": "DC-DC Temperature B",
+        "icon": "mdi:thermometer",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": UnitOfTemperature.CELSIUS,
+        "attr": "dcdc_temp_b",
+    },
     "buck1_temp": {
         "name": "Buck1 Temperature",
         "icon": "mdi:thermometer",

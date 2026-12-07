@@ -674,6 +674,7 @@ state; see the [WIT section](#wit-commercial-hybrid-inverters) for its states.
 | Battery Voltage | 3169 | Battery voltage (×0.01 V) |
 | Battery Current | 3170 | Battery current (×0.1 A) |
 | DC-DC Temperature | 3176 | Battery-side DC-DC stage temperature (×0.1 °C). Not the pack temperature — see [#362](https://github.com/0xAHA/Growatt_ModbusTCP/issues/362) |
+| DC-DC Temperature B | 3177 | Second DC-DC stage temperature (×0.1 °C), ShineTools "Temperature B". On a MOD 10KTL3-HU 3176 reads 0 and this one carries the reading ([#517](https://github.com/0xAHA/Growatt_ModbusTCP/issues/517)) |
 | Battery Charge Power | 3178/3179 | Charge power (×0.1 W) |
 | Battery Discharge Power | 3180/3181 | Discharge power (×0.1 W) |
 | Battery Charge Today | 3129/3130 | Energy charged today (kWh) |
@@ -840,8 +841,11 @@ and TL3-HU) are the battery's own cell temperatures from the BMS, input 3191 and
 MOD 10KTL3-HU with an APX 2.0 pack read average 20.3 °C and maximum 22.7 °C
 ([#517](https://github.com/0xAHA/Growatt_ModbusTCP/issues/517)). When the battery is idle at
 minimum SOC the BMS sleeps and both read 0, so they show as unknown rather than 0 °C. They
-are not the same as **DC-DC Temperature** (input 3176), which is the inverter's
-battery-side power stage.
+are not the same as **DC-DC Temperature** (input 3176) or **DC-DC Temperature B** (input
+3177), which are the inverter's battery-side power stage. In the installer app ShineTools
+these two appear as "Temperature A" and "Temperature B". The register this integration calls
+**Inverter Temperature** (input 93, "Inverter temperature" in the protocol) is shown there
+as "Internal ambient temperature".
 
 Despite its name, the average is the **midpoint of the warmest and coldest cell**, not a mean
 of every sensor. On a WIT 15K-HU with two JK BMS packs it matched (min + max) / 2 within

@@ -98,7 +98,45 @@ def test_they_land_on_the_battery_device():
 
 def test_dcdc_temp_still_reads_3176():
     """3177 matched 3191 once on this unit. One agreement proves nothing (rule 11), so
-    dcdc_temp is not moved."""
+    dcdc_temp was not moved - 3177 became a sensor of its own instead (below)."""
     regs = _const.REGISTER_MAPS[MAP]["input_registers"]
     assert regs[3176]["name"] == "dcdc_temp"
-    assert 3177 not in regs
+
+
+# 3177 = BDC TempB. ShineTools "Temperature A / B" = 0.0 / 20.9 °C, then 3176 = 0 and
+# 3177 = 210 minutes later, while 3191 read 237 - so 3177 is not the cell average.
+def test_3177_reads_as_dcdc_temperature_b_independent_of_the_cell_average():
+    data = _poll({3000: 1, 3176: 0, 3177: 210, 3191: 237, 3192: 251, 3193: 220})
+    assert data.dcdc_temp_b == pytest.approx(21.0)
+    assert data.bms_cell_temp_avg == pytest.approx(23.7)
+    assert data.dcdc_temp == 0
+    assert "dcdc_temp_b" not in data.unread_fields
+
+
+def test_3177_below_freezing_reads_negative():
+    data = _poll({3000: 1, 3177: 0x10000 - 42})
+    assert data.dcdc_temp_b == pytest.approx(-4.2)
+
+
+def test_3177_that_did_not_read_is_unknown():
+    data = _poll({3000: 1, 3177: 210}, dead=range(3177, 3178))
+    assert "dcdc_temp_b" in data.unread_fields
+
+
+@pytest.mark.parametrize("profile", OFFERING)
+def test_the_mod_xh_map_profiles_offer_dcdc_temperature_b(profile):
+    assert "dcdc_temp_b" in _dp.INVERTER_PROFILES[profile]["sensors"]
+
+
+def test_no_profile_without_3177_offers_dcdc_temperature_b():
+    """The dcdc_temp phantom (#362 follow-up) reached 26 profiles through a shared group."""
+    for key, profile in _dp.INVERTER_PROFILES.items():
+        if "dcdc_temp_b" not in profile.get("sensors", set()):
+            continue
+        rmap = _const.REGISTER_MAPS[profile["register_map"]]
+        names = {r["name"] for r in rmap.get("input_registers", {}).values()}
+        assert "dcdc_temp_b" in names, key
+
+
+def test_dcdc_temperature_b_lands_on_the_inverter_device():
+    assert _const.get_device_type_for_sensor("dcdc_temp_b") == _const.DEVICE_TYPE_INVERTER

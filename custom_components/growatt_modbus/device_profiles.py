@@ -189,7 +189,9 @@ SPH_TL3_FAULT_WORD_SENSORS: Set[str] = {
 # Opt in per profile instead. A sensor group shared by everything is the wrong home for
 # a sensor only a few models can populate, because adding to it is silent and the failure
 # is invisible — nothing errors, an entity simply reports freezing forever.
-DCDC_TEMP_SENSOR: Set[str] = {"dcdc_temp"}
+# dcdc_temp_b (input 3177, BDC TempB) rides with it: the only profiles that opt in share
+# the MOD/MID TL3-XH map, which defines both registers (#517).
+DCDC_TEMP_SENSOR: Set[str] = {"dcdc_temp", "dcdc_temp_b"}
 
 # The part of the BMS block checked on SPH 3000-6000 with 48 V packs (#486). A subset of
 # BMS_SENSORS: the rest did not decode to anything sane on that hardware.

@@ -483,6 +483,9 @@
       "dcdc_temp": {
         "name": "DC-DC Temperature"
       },
+      "dcdc_temp_b": {
+        "name": "DC-DC Temperature B"
+      },
       "dci_r": {
         "name": "DC Injection Current"
       },

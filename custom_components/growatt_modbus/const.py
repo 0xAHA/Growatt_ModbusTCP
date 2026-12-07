@@ -1276,7 +1276,7 @@ SENSOR_DEVICE_MAP = {
         'inverter_clock',
         # VPP Control State, derived from 30100/30407/30409 - see sensor.py (#481).
         'vpp_control_state',
-        'inverter_temp', 'ipm_temp', 'boost_temp', 'dcdc_temp',
+        'inverter_temp', 'ipm_temp', 'boost_temp', 'dcdc_temp', 'dcdc_temp_b',
         'battery_derating_mode',  # Battery-related status on inverter
         # SPF Off-Grid fan speeds
         'inverter_fan_speed',
@@ -1571,7 +1571,7 @@ ENTITY_CATEGORY_MAP = {
         'ac_voltage_rs', 'ac_voltage_st', 'ac_voltage_tr',
         'ac_current_r', 'ac_current_s', 'ac_current_t',
         'battery_voltage', 'battery_current', 'battery_temp',
-        'inverter_temp', 'ipm_temp', 'boost_temp', 'dcdc_temp',
+        'inverter_temp', 'ipm_temp', 'boost_temp', 'dcdc_temp', 'dcdc_temp_b',
         'buck1_temp', 'buck2_temp',
         'fault_code', 'warning_code', 'derating_mode', 'battery_derating_mode',
         'mppt_fan_speed', 'inverter_fan_speed',

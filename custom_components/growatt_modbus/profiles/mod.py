@@ -247,11 +247,20 @@ MOD_6000_15000TL3_XH = {
         # BmsSoc=100 and BmsVbat=428.7 V — the BMS is communicating and simply does not
         # publish a cell temperature. So MOD/MID has no battery temperature over Modbus,
         # and inventing one from a nearby plausible register is exactly the trap this
-        # comment exists to prevent. (Bdc1Temp2 = 39.4 °C also exists; its address is
-        # unknown and deliberately not guessed.)
+        # comment exists to prevent. (Bdc1Temp2 = 39.4 °C also exists; it was not
+        # guessed at the time. #517 later matched V1.39 TempB, input 3177, to ShineTools
+        # "Temperature B" on a MOD - see 3177 below.)
         3176: {'name': 'dcdc_temp', 'scale': 0.1, 'unit': '°C', 'signed': True,
                'desc': 'Bdc1Temp1 — bidirectional DC-DC converter temperature, NOT battery '
                        'temperature (confirmed against ShineApp, #362)'},
+        # V1.39 names 3176/3177 TempA/TempB, and ShineTools (installer app) shows "Internal
+        # info - Temperature A / Temperature B" by the same names. MOD 10KTL3-HU with APX
+        # (#517), 7 Dec: ShineTools A = 0.0 / B = 20.9 °C, then 3176 = 0 / 3177 = 210 read a
+        # few minutes later. 3177 had once equalled 3191 (BMS cell average) on this unit;
+        # here it read 21.0 against 3191 = 23.7, so they are independent sources.
+        3177: {'name': 'dcdc_temp_b', 'scale': 0.1, 'unit': '°C', 'signed': True,
+               'desc': 'Bdc1 TempB - second DC-DC stage temperature (ShineTools '
+                       '"Temperature B", #517)'},
 
         # Battery Power (3000 range - separate charge/discharge registers)
         # These follow the MIN TL-XH pattern for ARK battery systems

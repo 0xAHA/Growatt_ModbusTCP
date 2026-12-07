@@ -524,6 +524,7 @@ class GrowattData:
     ipm_temp: float = 0.0             # °C
     boost_temp: float = 0.0           # °C
     dcdc_temp: float = 0.0            # °C (SPF off-grid)
+    dcdc_temp_b: float = 0.0          # °C (MOD/MID input 3177, BDC TempB, #517)
     buck1_temp: float = 0.0           # °C (SPF off-grid MPPT1)
     buck2_temp: float = 0.0           # °C (SPF off-grid MPPT2)
 
@@ -4344,6 +4345,9 @@ class GrowattModbus:
 
             if dcdc_temp_addr:
                 self._set_from_register(data, 'dcdc_temp', dcdc_temp_addr)
+            dcdc_temp_b_addr = self._find_register_by_name('dcdc_temp_b')
+            if dcdc_temp_b_addr:
+                self._set_from_register(data, 'dcdc_temp_b', dcdc_temp_b_addr)
             if buck1_temp_addr:
                 self._set_from_register(data, 'buck1_temp', buck1_temp_addr)
             if buck2_temp_addr:
