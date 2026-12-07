@@ -722,7 +722,7 @@ DTC_REGISTRY: dict[int, DtcEntry] = {
         'WIS 100K-AM; WIT 50-100K-H/HE/HU/A/AE/AU (incl. -US); '
         'WIT 28-55K-H/HE/HU/A/AE/AU-US L2',
         'wit_29900_50000tl3_xhu',
-        ASSUMED, 'interim — uses the 50K-XHU profile (4 PV strings + 8000-range battery); VPP 31200+ is not supported on 100K-HU, tracked in #349',
+        ASSUMED, 'interim — uses the 50K-XHU profile (4 PV strings + 8000-range battery); VPP 31200+ returned Illegal Function on 100K-HU firmware in July 2026 and answers after a firmware update (#349)',
     ),
     5601: DtcEntry(
         'WIT 29.9-50K-XHU', 'wit_29900_50000tl3_xhu',

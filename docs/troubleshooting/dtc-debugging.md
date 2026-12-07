@@ -187,7 +187,7 @@ choose **MIN TL-XH2 3000-10000** by hand. The profile check recognises it and MI
 | DTC Code | Model Series | Profile | Status |
 |----------|-------------|---------|--------|
 | 5601 | WIT 29.9-50K-XHU | wit_29900_50000tl3_xhu | ✅ Confirmed (scan #338) |
-| 5600 | WIS 100K-AM; WIT 50-100K-H/HE/HU/A/AE/AU (incl. -US); WIT 28-55K-H/HE/HU/A/AE/AU-US L2 | wit_29900_50000tl3_xhu | ⚠️ Unconfirmed — interim; VPP 31200+ not available on 100K-HU ([#349](https://github.com/0xAHA/Growatt_ModbusTCP/issues/349)) |
+| 5600 | WIS 100K-AM; WIT 50-100K-H/HE/HU/A/AE/AU (incl. -US); WIT 28-55K-H/HE/HU/A/AE/AU-US L2 | wit_29900_50000tl3_xhu | ⚠️ Unconfirmed — interim; VPP 31200+ failed on older 100K-HU firmware and answers after an update ([#349](https://github.com/0xAHA/Growatt_ModbusTCP/issues/349)) |
 | 5603 | WIT 4-15K-HU; WIT 17-25K-HU | wit_4000_15000tl3 | ✅ Confirmed (#335, #481) — 17-25K-HU not yet seen |
 | 5605 | WIT 4-25K-XHU | wit_4000_15000tl3 | ⚠️ Unconfirmed — grouped with 5603 in Table 3-1 |
 | 5604 | WIS 125K-AM | wit_29900_50000tl3_xhu | ⚠️ Unconfirmed — mapped like WIS 100K-AM (5600) |

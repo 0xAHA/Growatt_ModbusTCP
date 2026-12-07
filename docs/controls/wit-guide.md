@@ -556,6 +556,12 @@ that, but Growatt support confirmed that 0 is a **0 kW** limit. With 30215 = 100
 setpoint but grid charging doesn't, read 30215. It is stored in EEPROM, so write it once
 rather than from an automation.
 
+**Charging stops at a fixed ceiling.** 30215 also caps charging when it isn't 0. On the same
+100K, larger commands stopped at about 10 kW with 30215 = 100 (10.0 kW). With 30215 raised to
+150, a +15 % command charged at 14.7 kW. Input 31210-31211 (the battery's maximum allowable
+charge power) read 119.6 kW at the time, so the battery wasn't the limit. To charge faster,
+raise both the command and 30215. Set 30215 once, to the highest rate you'll use.
+
 **Firmware updates.** Both 100K owners above got remote control working only after a firmware
 update. One updated from a USB drive with a package from their installer, who said it was
 prepared for that unit. The other used Growatt's installer portal. That owner's updates through
