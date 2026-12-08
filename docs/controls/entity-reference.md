@@ -16,6 +16,8 @@ All writes use **read-back verification** — after writing, the integration rea
 
 Most stored settings are also **read before they are written**, and a value the inverter already holds is not sent, so an automation that re-applies the same setting does not spend EEPROM writes. This covers the number controls (rates, SOC limits), the time period start/end times, the time period **Enable** selects, AC Charge Enable and the SPA Priority Mode (from v2.0.9-b3 for the Enable selects and AC Charge Enable). It cannot stop a write that *changes* the value.
 
+Changes to one control made in quick succession, such as several clicks on a number's arrows, are written **one at a time, in the order they were made**. A change still waiting when a newer one arrives is dropped unsent, so only the latest value is written ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)). Before this, an early click's write could land after later ones and leave an older value in the register. A dashboard with an explicit Apply step still sends fewer writes than clicking through each step.
+
 ### Persistent Holding Register Writes (SPH, SPF, MOD)
 
 - **How it works:** Write a value to a Modbus holding register. The setting takes effect immediately and persists until changed again — it survives inverter restarts.
