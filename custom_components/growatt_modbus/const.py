@@ -1267,6 +1267,7 @@ SENSOR_DEVICE_MAP = {
     # Inverter device - system health and status
     DEVICE_TYPE_INVERTER: {
         'status', 'last_update', 'fault_code', 'warning_code', 'derating_mode',
+        'real_output_power_percent',  # WIT input 101 (#522)
         # Storage-range system fault words, input 1001-1008 (SPH-TL3, #518)
         'storage_fault_word_0', 'storage_fault_word_1', 'storage_fault_word_2',
         'storage_fault_word_3', 'storage_fault_word_4', 'storage_fault_word_5',
@@ -1574,6 +1575,7 @@ ENTITY_CATEGORY_MAP = {
         'inverter_temp', 'ipm_temp', 'boost_temp', 'dcdc_temp', 'dcdc_temp_b',
         'buck1_temp', 'buck2_temp',
         'fault_code', 'warning_code', 'derating_mode', 'battery_derating_mode',
+        'real_output_power_percent',
         'mppt_fan_speed', 'inverter_fan_speed',
         'ntognd_detect', 'nonstd_vac_enable', 'enable_spec_set', 'fast_mppt_enable',
         'ac_couple_enable', 'gen_port_device_type',

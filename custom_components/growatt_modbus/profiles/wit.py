@@ -108,6 +108,10 @@ WIT_4000_15000TL3 = {
 
         # Status
         100: {'name': 'power_factor', 'scale': 1, 'unit': ''},
+        # V1.39 RealOPPercent. On a WIT 15K-HU it tracked AC power / rated power at a
+        # correlation of 0.9997 over 483 samples, and moved 59-68% under a fixed 68% VPP
+        # setpoint - the actual output, not a copy of the setpoint (#522).
+        101: {'name': 'real_output_power_percent', 'scale': 1, 'unit': '%', 'desc': 'Real output power percent (V1.39 RealOPPercent)'},
         104: {'name': 'derating_mode', 'scale': 1, 'unit': ''},
         105: {'name': 'fault_code', 'scale': 1, 'unit': ''},
         112: {'name': 'warning_code', 'scale': 1, 'unit': ''},

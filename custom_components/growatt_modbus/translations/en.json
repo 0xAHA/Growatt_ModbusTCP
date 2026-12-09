@@ -504,6 +504,9 @@
       "derating_mode": {
         "name": "Derating Mode"
       },
+      "real_output_power_percent": {
+        "name": "Real Output Power Percent"
+      },
       "dry_contact_state": {
         "name": "Dry Contact State"
       },

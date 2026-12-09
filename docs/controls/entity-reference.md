@@ -563,6 +563,20 @@ produces. Growatt reports very low production (a few hundred watts) as 0. **Extr
 and **Extra Energy Total** read 0 on the one unit checked so far, even while it was producing.
 For a kWh figure, add an **Integral** helper on Extra Power to Grid instead.
 
+### Output power percent and derating
+
+**Real Output Power Percent** (input 101) is the inverter's actual AC output as a percentage
+of its rated power. It is a diagnostic sensor, **disabled by default**. On a WIT 15K-HU it
+tracked AC power divided by 15 kW very closely, and under a fixed 68% VPP setpoint it moved
+between 59% and 68%. So it shows what the inverter is delivering, not the setpoint
+([#522](https://github.com/0xAHA/Growatt_ModbusTCP/issues/522)).
+
+**Derating Mode** (input 104) names the codes Growatt documents (0-21). Anything else
+shows as `Unknown (n)`. On that WIT 15K-HU, code **107** appeared only while VPP remote
+control was on. While it was off, the register read 0 (no derating) or 14 (single inverter
+export limit). Growatt has
+not documented 107, so the integration does not give it a name.
+
 See [WIT Control Guide](wit-guide.md) for full protocol documentation.
 
 ---

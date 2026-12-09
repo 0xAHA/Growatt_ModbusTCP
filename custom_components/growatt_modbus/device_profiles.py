@@ -341,6 +341,8 @@ WIT_EXTRA_SENSORS: Set[str] = {
     "extra_energy_today", "extra_energy_total",
     # GEN port configuration, holding 781/898 (#503)
     "ac_couple_enable", "gen_port_device_type",
+    # Input 101, actual output as % of rated (#522)
+    "real_output_power_percent",
 }
 
 # Holding 30474, mapped by both WIT register maps and already polled; it had no entity

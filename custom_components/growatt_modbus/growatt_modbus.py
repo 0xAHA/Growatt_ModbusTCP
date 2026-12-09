@@ -557,6 +557,7 @@ class GrowattData:
     equipment_status: int = 0         # VPP hybrid equipment status (reg 31000); see equipment_status_valid
     equipment_status_valid: bool = False  # True when reg 31000 was read from the active profile
     derating_mode: int = 0
+    real_output_power_percent: float = 0.0  # % of rated output (WIT input 101, #522)
     fault_code: int = 0
     warning_code: int = 0
     # Storage-range system fault words, input 1001-1008 (SPH-TL3, #518). Raw bit fields.
@@ -4369,6 +4370,10 @@ class GrowattModbus:
             
             if derating_addr:
                 data.derating_mode = int(self._get_register_value(derating_addr) or 0)
+            # WIT input 101, actual output as % of rated (#522)
+            real_op_addr = self._find_register_by_name('real_output_power_percent')
+            if real_op_addr:
+                self._set_from_register(data, 'real_output_power_percent', real_op_addr)
             if fault_addr:
                 data.fault_code = int(self._get_register_value(fault_addr) or 0)
             if warning_addr:

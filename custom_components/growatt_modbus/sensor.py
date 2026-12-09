@@ -1286,6 +1286,15 @@ SENSOR_DEFINITIONS = {
         "icon": "mdi:speedometer-slow",
         "attr": "derating_mode",
     },
+    # WIT input 101 (V1.39 RealOPPercent): actual output as % of rated power (#522).
+    "real_output_power_percent": {
+        "name": "Real Output Power Percent",
+        "icon": "mdi:gauge",
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": PERCENTAGE,
+        "attr": "real_output_power_percent",
+        "disabled_by_default": True,
+    },
     "fault_code": {
         "name": "Fault Code",
         "icon": "mdi:alert-circle",

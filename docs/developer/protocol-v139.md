@@ -863,10 +863,10 @@ sleep both disabled. Which change caused that is not established.
 | 98 | P Bus Voltage | P-Bus inside voltage | 0.1V | |
 | 99 | N Bus Voltage | N-Bus inside voltage | 0.1V | |
 | 100 | IPF | Inverter output power factor | — | 0–20000 |
-| 101 | RealOPPercent | Real output power percent | 1% | |
+| 101 | RealOPPercent | Real output power percent | 1% | Actual output, not the setpoint: on a WIT 15K-HU it tracked AC power / rated power and moved 59-68% under a fixed 68% VPP setpoint ([#522](https://github.com/0xAHA/Growatt_ModbusTCP/issues/522)) |
 | 102 | OPFullwatt H | Output max power limit (high) | 0.1W | 32-bit pair with reg 103 |
 | 103 | OPFullwatt L | Output max power limit (low) | 0.1W | |
-| 104 | DeratingMode | Derating mode | — | 0=None,1=PV,3=Vac,4=Fac,5=Tboost,6=Tinv,7=Control,9=OverBackByTime |
+| 104 | DeratingMode | Derating mode | — | 0=None,1=PV,3=Vac,4=Fac,5=Tboost,6=Tinv,7=Control,9=OverBackByTime. The V1.39 appendix lists 0-21 (`DERATING_CODES` in const.py). **Undocumented 107** seen on a WIT 15K-HU only while VPP remote control was on - an observation, not a definition ([#522](https://github.com/0xAHA/Growatt_ModbusTCP/issues/522)) |
 | 105 | Fault Maincode | Inverter fault main code | — | |
 | 106 | Reserved | — | — | |
 | 107 | Fault Subcode | Inverter fault sub code | — | |
