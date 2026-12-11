@@ -575,7 +575,9 @@ between 59% and 68%. So it shows what the inverter is delivering, not the setpoi
 shows as `Unknown (n)`. On that WIT 15K-HU, code **107** appeared only while VPP remote
 control was on. While it was off, the register read 0 (no derating) or 14 (single inverter
 export limit). Growatt has
-not documented 107, so the integration does not give it a name.
+not documented 107, so the integration does not give it a name. Code **129** appeared on the
+same unit only while Growatt support were troubleshooting it, both while its battery readings
+were wrong and during normal charging, so it cannot be tied to either.
 
 See [WIT Control Guide](wit-guide.md) for full protocol documentation.
 
@@ -1053,6 +1055,11 @@ disabled; enable it under the inverter device's entity settings.
 setting it to 95% from Home Assistant restarted charging, which stopped at 96%. ShineServer
 still showed 50% throughout, so it does not reflect this setting; the inverter's own value
 does ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)).
+
+It caps charging **from the grid** only. With it at 75% in Load First, a SPA3000TL-BL kept
+charging past it, to 81%, on surplus from an AC-coupled PV inverter on CT2, while another
+stopped grid charging at its 85% setting. The SPH-TL3 behaves the same way with its own PV
+(see [the three control blocks](#sph-hybrid-inverters) above).
 
 **Extra Inverter Power against the second inverter's own reading.** With the CT2 clamp on a
 Solis inverter's output, CT2 read about 110-120 W above the Solis figure at low output,
