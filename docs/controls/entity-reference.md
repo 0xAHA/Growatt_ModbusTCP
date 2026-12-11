@@ -1049,6 +1049,16 @@ First and Grid First only act inside an enabled time window for that mode.
 The select was disabled by default until v2.0.9-b3. An install that already had it keeps it
 disabled; enable it under the inverter device's entity settings.
 
+**AC Charge Stop SOC (holding 1091) takes effect on the SPA.** On a SPA3000TL-BL at 91%,
+setting it to 95% from Home Assistant restarted charging, which stopped at 96%. ShineServer
+still showed 50% throughout, so it does not reflect this setting; the inverter's own value
+does ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)).
+
+**Extra Inverter Power against the second inverter's own reading.** With the CT2 clamp on a
+Solis inverter's output, CT2 read about 110-120 W above the Solis figure at low output,
+narrowing to about 50-90 W near 2 kW. A fixed offset like that is not a scale error, and at
+2 kW the two agree to within a few percent. The integration applies no correction.
+
 1044 is a stored setting. Selecting the mode the inverter is already in sends nothing: the
 select reads the register first and skips the write. An automation that sets the mode on every
 run does not add EEPROM writes when nothing changes. Growatt support's guidance for stored
