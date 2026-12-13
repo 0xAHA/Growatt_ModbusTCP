@@ -36,6 +36,11 @@ SPF_3000_6000_ES_PLUS = {
     'description': 'Off-grid solar inverter with battery storage and AC charging (3-6kW)',
     'notes': 'Uses 0-97 register range. Off-grid system with AC input, battery, and load output. No grid export.',
     'offgrid_protocol': True,
+    # The off-grid protocol has no grid-import counter. Grid energy is split by where it
+    # goes: AC charge (56-59) into the battery, AC discharge (64-67) through to the loads.
+    # ShinePhone's "Imported from Grid" is their sum - matched to 0.1 kWh on today and
+    # total at two operating points, with both counters moving between them (#523).
+    'grid_import_from_ac_energy': True,
     'input_registers': {
         # System Status
         0: {'name': 'inverter_status', 'scale': 1, 'unit': '', 'desc': '0=Standby, 1=No Use, 2=Discharge, 3=Fault, 4=Flash, 5=PV Charge, 6=AC Charge, 7=Combine Charge, 8=Combine Charge+Bypass, 9=PV Charge+Bypass, 10=AC Charge+Bypass, 11=Bypass, 12=PV Charge+Discharge'},

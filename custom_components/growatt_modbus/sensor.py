@@ -2422,6 +2422,11 @@ class GrowattModbusSensor(GrowattEntity, SensorEntity):
                 # because energy_today is MPPT DC yield, not AC output. Issue #336.
                 if is_sph_family or is_xh_hybrid:
                     import_energy = getattr(data, "energy_to_user_today", 0)
+                elif hasattr(data, "energy_from_grid_today"):
+                    # SPF: AC charge + AC discharge, set only by the poll (#523).
+                    if "energy_from_grid_today" in data.unread_fields:
+                        return None
+                    import_energy = data.energy_from_grid_today
                 else:
                     load_energy = getattr(data, "load_energy_today", 0)
                     solar_energy = getattr(data, "energy_today", 0)
@@ -2444,6 +2449,11 @@ class GrowattModbusSensor(GrowattEntity, SensorEntity):
                 # includes battery cycling losses. Issue #336.
                 if is_sph_family or is_xh_hybrid:
                     import_energy = getattr(data, "energy_to_user_total", 0)
+                elif hasattr(data, "energy_from_grid_total"):
+                    # SPF: AC charge + AC discharge, set only by the poll (#523).
+                    if "energy_from_grid_total" in data.unread_fields:
+                        return None
+                    import_energy = data.energy_from_grid_total
                 else:
                     load_energy = getattr(data, "load_energy_total", 0)
                     solar_energy = getattr(data, "energy_total", 0)
@@ -2479,6 +2489,9 @@ class GrowattModbusSensor(GrowattEntity, SensorEntity):
                     # caused the broken formula path to fire on hybrid profiles mid-day,
                     # producing values that rise then fall as PV output increases. Issue #336.
                     # energy_from_grid_today takes priority if present; fall back to energy_to_user_today.
+                    # Only SPF sets it (AC charge + AC discharge, #523); unread is unknown, not 0.
+                    if "energy_from_grid_today" in getattr(data, "unread_fields", ()):
+                        return None
                     raw_value = getattr(data, "energy_from_grid_today", energy_to_user_today)
                 else:
                     # No hardware import register — calculate from load/solar/export.
@@ -2507,6 +2520,9 @@ class GrowattModbusSensor(GrowattEntity, SensorEntity):
                 if has_hardware_import:
                     # Hardware bidirectional meter — do NOT gate on > 0 (same fix as daily sensor).
                     # energy_from_grid_total takes priority if present; fall back to energy_to_user_total.
+                    # Only SPF sets it (AC charge + AC discharge, #523); unread is unknown, not 0.
+                    if "energy_from_grid_total" in getattr(data, "unread_fields", ()):
+                        return None
                     raw_value = getattr(data, "energy_from_grid_total", energy_to_user_total)
                 else:
                     # No hardware import register — calculate from load/solar/export.

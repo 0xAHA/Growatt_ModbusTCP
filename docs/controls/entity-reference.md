@@ -417,6 +417,16 @@ SPF 6000ES Plus; smaller units in this family accept a lower maximum, and a valu
 what your model allows will be rejected by the inverter and the entity will revert
 ([#376](https://github.com/0xAHA/Growatt_ModbusTCP/issues/376)).
 
+**Grid Import Energy is AC Charge Energy plus AC Discharge Energy.** The SPF has no grid
+import counter of its own. It splits the energy it takes from the grid by where it goes: **AC
+Charge Energy** (input 56-59) is grid into the battery, **AC Discharge Energy** (input 64-67)
+is grid passed through to the loads. Grid Import Energy Today and Total are their sum, and
+Grid Energy Today and Total follow from that, since the SPF does not export. This matches
+ShinePhone's **Imported from Grid** to 0.1 kWh on an SPF 6000 ES Plus, checked at two
+operating points
+([#523](https://github.com/0xAHA/Growatt_ModbusTCP/issues/523)). Up to v2.0.8 all four
+sensors read 0 on every SPF.
+
 **Notes:**
 - SPF is an off-grid inverter — there is no grid export. The grid is treated as an AC input source for charging/backup.
 - `battery_type` (register 39) controls charging voltage thresholds. Changing this incorrectly can damage batteries. Verify your battery chemistry before writing.

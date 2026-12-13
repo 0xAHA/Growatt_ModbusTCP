@@ -583,6 +583,26 @@ def _lookup_register_info(register_addr: int) -> Optional[str]:
     return None
 
 
+def _input_register_label(register_addr: int, coordinator) -> Optional[str]:
+    """The "Suggested Match" for an input register.
+
+    The generic map is the grid-tied layout. The off-grid layout (SPF, SPE) gives the same
+    addresses different meanings, so on those profiles the generic labels were wrong for
+    every register - an SPF's AC charge energy at input 57 was labelled "Time_Total_H"
+    (#523). Off-grid profiles use their own map, and an address it does not define gets
+    no label rather than a grid-tied one.
+    """
+    register_map = getattr(getattr(coordinator, "_client", None), "register_map", None)
+    if isinstance(register_map, dict) and register_map.get("offgrid_protocol"):
+        reg_info = register_map.get("input_registers", {}).get(register_addr)
+        if not reg_info:
+            return None
+        name = reg_info.get("name", "")
+        desc = reg_info.get("desc", "")
+        return f"{name} - {desc}" if desc else (name or None)
+    return _lookup_register_info(register_addr)
+
+
 def _get_holding_register_name(register_addr: int, coordinator) -> Optional[str]:
     """
     Return the profile-defined name for a holding register.
@@ -3591,7 +3611,7 @@ def _export_registers_to_csv(hass, connection_type: str, host: str, port: int, d
                             entity_value = _get_entity_value_for_register(reg_addr, coordinator, 'input') or ""
 
                             # Look up suggested match from register map
-                            suggested_match = _lookup_register_info(reg_addr) or ""
+                            suggested_match = _input_register_label(reg_addr, coordinator) or ""
 
                             writer.writerow([
                                 reg_addr,

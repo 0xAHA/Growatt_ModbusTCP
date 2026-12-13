@@ -6078,6 +6078,22 @@ class GrowattModbus:
                 self._set_from_register(data, 'ac_charge_energy_total', addr)
                 logger.debug(f"AC charge energy total: HIGH={raw_high} (reg {pair_addr}), LOW={raw_low} (reg {addr}) → {data.ac_charge_energy_total} kWh")
 
+            # Grid import on SPF = AC charge + AC discharge (#523); see the profile flag.
+            # Set dynamically so the grid energy sensors' hasattr() check sees it only here.
+            if self.register_map.get('grid_import_from_ac_energy', False):
+                for _period in ('today', 'total'):
+                    _target = f'energy_from_grid_{_period}'
+                    if self._inherit_unread(
+                        data, _target,
+                        f'charge_energy_{_period}', f'ac_charge_energy_{_period}',
+                        f'ac_discharge_energy_{_period}',
+                    ):
+                        setattr(data, _target, 0.0)
+                        continue
+                    setattr(data, _target, round(
+                        (getattr(data, f'ac_charge_energy_{_period}', 0) or 0)
+                        + (getattr(data, f'ac_discharge_energy_{_period}', 0) or 0), 2))
+
             if data.battery_voltage > 0:
                 logger.debug(f"Battery summary: {data.battery_voltage}V, {data.battery_current}A, {data.battery_soc}%, {data.battery_temp}°C, Charge={data.charge_power}W, Discharge={data.discharge_power}W")
 

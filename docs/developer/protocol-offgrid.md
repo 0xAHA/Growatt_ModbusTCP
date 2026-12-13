@@ -403,7 +403,7 @@
 | 54 | Epv2_total H | PV2 energy total (high) | 0.1 | kWh |  |
 | 55 | Epv2_total L | PV2 energy total (low) | 0.1 | kWh |  |
 | 56 | Eac_chrToday H | AC charge energy today (high) | 0.1 | kWh |  |
-| 57 | Eac_chrToday L | AC charge energy today (low) | 0.1 | kWh |  |
+| 57 | Eac_chrToday L | AC charge energy today (low) | 0.1 | kWh | Grid into the battery. On SPF, 56-59 plus 64-67 equals ShinePhone's "Imported from Grid", today and total, to 0.1 kWh at two operating points ([#523](https://github.com/0xAHA/Growatt_ModbusTCP/issues/523)) |
 | 58 | Eac_chrTotal H | AC charge energy total (high) | 0.1 | kWh |  |
 | 59 | Eac_chrTotal L | AC charge energy total (low) | 0.1 | kWh |  |
 | 60 | Ebat_dischrToday H | Battery discharge energy today (high) | 0.1 | kWh |  |
@@ -411,7 +411,7 @@
 | 62 | Ebat_dischrTotal H | Battery discharge energy total (high) | 0.1 | kWh |  |
 | 63 | Ebat_dischrTotal L | Battery discharge energy total (low) | 0.1 | kWh |  |
 | 64 | Eac_dischrToday H | AC discharge energy today (high) | 0.1 | kWh |  |
-| 65 | Eac_dischrToday L | AC discharge energy today (low) | 0.1 | kWh |  |
+| 65 | Eac_dischrToday L | AC discharge energy today (low) | 0.1 | kWh | Grid passed through to the loads. Grid import on SPF is this plus AC charge (56-59), see row 57 ([#523](https://github.com/0xAHA/Growatt_ModbusTCP/issues/523)) |
 | 66 | Eac_dischrTotal H | AC discharge energy total (high) | 0.1 | kWh |  |
 | 67 | Eac_dischrTotal L | AC discharge energy total (low) | 0.1 | kWh |  |
 | 68 | ACChrCurr | AC charge battery current | 0.1 | A |  |
