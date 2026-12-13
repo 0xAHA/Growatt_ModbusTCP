@@ -4,6 +4,35 @@
 
 ---
 
+## v2.0.9-b4
+
+Pre-release. Issues: #523, #510, #522, #517, #400
+
+- **SPF: Grid Import Energy and Grid Energy now read** (#523). They read 0 on every SPF.
+  Grid import is now AC Charge Energy plus AC Discharge Energy, which matched ShinePhone's
+  "Imported from Grid" to 0.1 kWh at two readings. The Energy Dashboard may count the
+  lifetime total as one hour's import when it first appears; correct that hour under
+  **Developer tools > Statistics** if it does.
+- **Controls send one write at a time, and the latest request wins** (#510). Several quick
+  changes to one control could land out of order on the inverter, so it ended up on an
+  earlier value. A request still waiting when a newer one arrives is now dropped. Applies to
+  every number, select and time control.
+- **New on WIT: Real Output Power Percent** (input 101) (#522). Actual output as a
+  percentage of rated power. Diagnostic, disabled by default.
+- **New on MOD/MID TL3-XH maps: DC-DC Temperature B** (input 3177) (#517). Matches
+  ShineTools' "Temperature B" on a MOD 10KTL3-HU.
+- **Register scanner: SPF and SPE scans label input registers with their own names**
+  (#523). They were labelled from the grid-tied map, so for example AC charge energy
+  showed as `Time_Total_H`.
+- The Set Battery Mode action description now gives the hold figure measured on a MOD
+  10KTL3-HU: 2-3 W (#400).
+
+Thanks @therajuahammad for two paired readings against ShinePhone, @asmith-localphone for
+the SPA click-by-click log, @Wojak129 for 40 hours of WIT samples, and @TheSimmayor for the
+ShineTools comparisons.
+
+---
+
 ## v2.0.9-b3
 
 Pre-release. Issues: #515, #510
