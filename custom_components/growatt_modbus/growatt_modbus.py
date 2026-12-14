@@ -4349,6 +4349,15 @@ class GrowattModbus:
             dcdc_temp_b_addr = self._find_register_by_name('dcdc_temp_b')
             if dcdc_temp_b_addr:
                 self._set_from_register(data, 'dcdc_temp_b', dcdc_temp_b_addr)
+                # TempB reads 0 while the battery sleeps at minimum SOC, alongside the
+                # BMS block 3189-3195 (#517). Only a 0 that coincides with the sleeping
+                # BMS is withheld; with the BMS awake a 0 is published as a reading.
+                if ('dcdc_temp_b' not in data.unread_fields
+                        and data.dcdc_temp_b == 0
+                        and self._find_register_by_name('bms_cell_temp_avg') is not None
+                        and self._find_register_by_name('bms_cell_temp_max') is not None
+                        and {'bms_cell_temp_avg', 'bms_cell_temp_max'} <= data.unread_fields):
+                    data.unread_fields.add('dcdc_temp_b')
             if buck1_temp_addr:
                 self._set_from_register(data, 'buck1_temp', buck1_temp_addr)
             if buck2_temp_addr:

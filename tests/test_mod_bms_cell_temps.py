@@ -123,6 +123,26 @@ def test_3177_that_did_not_read_is_unknown():
     assert "dcdc_temp_b" in data.unread_fields
 
 
+# 3177 reads 0 while the battery sleeps at minimum SOC (inverter "Waiting"), alongside
+# 3189-3195 (#517, v2.0.9-b4). A nightly 0 °C on a graph looks like a real reading.
+def test_3177_is_unknown_while_the_bms_sleeps():
+    data = _poll({3000: 1})  # 3177 and 3189-3195 all 0
+    assert "dcdc_temp_b" in data.unread_fields
+
+
+def test_3177_at_zero_with_the_bms_awake_is_a_reading():
+    """Only the 0 that coincides with a sleeping BMS is withheld."""
+    data = _poll({3000: 1, 3177: 0, 3191: 203, 3192: 227})
+    assert data.dcdc_temp_b == 0
+    assert "dcdc_temp_b" not in data.unread_fields
+
+
+def test_3177_nonzero_while_the_bms_sleeps_is_a_reading():
+    data = _poll({3000: 1, 3177: 173})
+    assert data.dcdc_temp_b == pytest.approx(17.3)
+    assert "dcdc_temp_b" not in data.unread_fields
+
+
 @pytest.mark.parametrize("profile", OFFERING)
 def test_the_mod_xh_map_profiles_offer_dcdc_temperature_b(profile):
     assert "dcdc_temp_b" in _dp.INVERTER_PROFILES[profile]["sensors"]

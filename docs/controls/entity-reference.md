@@ -702,7 +702,7 @@ state; see the [WIT section](#wit-commercial-hybrid-inverters) for its states.
 | Battery Voltage | 3169 | Battery voltage (×0.01 V) |
 | Battery Current | 3170 | Battery current (×0.1 A) |
 | DC-DC Temperature | 3176 | Battery-side DC-DC stage temperature (×0.1 °C). Not the pack temperature — see [#362](https://github.com/0xAHA/Growatt_ModbusTCP/issues/362) |
-| DC-DC Temperature B | 3177 | Second DC-DC stage temperature (×0.1 °C), ShineTools "Temperature B". On a MOD 10KTL3-HU 3176 reads 0 and this one carries the reading ([#517](https://github.com/0xAHA/Growatt_ModbusTCP/issues/517)) |
+| DC-DC Temperature B | 3177 | Second DC-DC stage temperature (×0.1 °C), ShineTools "Temperature B". On a MOD 10KTL3-HU 3176 reads 0 and this one carries the reading ([#517](https://github.com/0xAHA/Growatt_ModbusTCP/issues/517)). It reads 0 while the battery sleeps at minimum SOC, so it shows unknown whenever it and both BMS cell temperatures read 0 together |
 | Battery Charge Power | 3178/3179 | Charge power (×0.1 W) |
 | Battery Discharge Power | 3180/3181 | Discharge power (×0.1 W) |
 | Battery Charge Today | 3129/3130 | Energy charged today (kWh) |
