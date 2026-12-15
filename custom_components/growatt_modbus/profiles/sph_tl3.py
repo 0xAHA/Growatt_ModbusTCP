@@ -203,7 +203,8 @@ SPH_TL3_3000_10000 = {
         1013: {'name': 'battery_voltage', 'scale': 0.1, 'unit': 'V'},
         1014: {'name': 'battery_soc', 'scale': 1, 'unit': '%'},
         1040: {'name': 'battery_temp', 'scale': 0.1, 'unit': '°C', 'signed': True},
-        1041: {'name': 'battery_type', 'scale': 1, 'unit': ''},
+        # V1.39 input 1041 is SP DSP Status (CHG / DisCHG), not a battery type (#510).
+        1041: {'name': 'sp_dsp_status', 'scale': 1, 'unit': ''},
 
         # BMS block (input registers) — V1.39 "BMS information 1082-1124". Already
         # implemented identically in sph.py; the Homey Growatt app reads these same

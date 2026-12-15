@@ -1071,6 +1071,12 @@ charging past it, to 81%, on surplus from an AC-coupled PV inverter on CT2, whil
 stopped grid charging at its 85% setting. The SPH-TL3 behaves the same way with its own PV
 (see [the three control blocks](#sph-hybrid-inverters) above).
 
+**Grid Power when CT1 reads zero both ways.** The SPA's grid measurement is CT1, and the SPA
+cannot run without it, so CT1 reading 0 import and 0 export is shown as a balanced grid, 0 W.
+Before this, Grid Power was estimated from load and battery power in that case, which left out
+the AC-coupled inverter on CT2. A balanced site then showed that inverter's output as grid
+import ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)).
+
 **Extra Inverter Power against the second inverter's own reading.** With the CT2 clamp on a
 Solis inverter's output, CT2 read about 110-120 W above the Solis figure at low output,
 narrowing to about 50-90 W near 2 kW. A fixed offset like that is not a scale error, and at

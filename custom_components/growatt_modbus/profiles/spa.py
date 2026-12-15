@@ -18,6 +18,12 @@ SPA_3000_6000_TL_BL = {
         'AC voltage/frequency at 2038/2037, falling back to 1105/1113 only when the 2000 '
         'range is unread and the value is plausible. Battery current at reg 1088 (×0.01 A, signed).'
     ),
+    # CT1 (1021/1022 import, 1029/1030 export) is the SPA's grid measurement, and the SPA
+    # cannot run without it, so both reading 0 is a balanced grid, not a gap. The energy
+    # balance _signed_grid_power() would otherwise estimate leaves out the AC-coupled
+    # inverter on CT2: a site with 500 W from that inverter, 200 W from the battery and a
+    # 700 W load came out as 500 W of import (#510). See _signed_grid_power().
+    'grid_flow_from_meter_only': True,
     'input_registers': {
         # ============================================================================
         # STORAGE RANGE 1000-1124 (the ONLY range with real data on SPA)
@@ -40,7 +46,9 @@ SPA_3000_6000_TL_BL = {
         1013: {'name': 'battery_voltage', 'scale': 0.1, 'unit': 'V'},
         1014: {'name': 'battery_soc', 'scale': 1, 'unit': '%'},
         1040: {'name': 'battery_temp', 'scale': 0.1, 'unit': '°C', 'signed': True},
-        1041: {'name': 'battery_type', 'scale': 1, 'unit': ''},
+        # V1.39 input 1041 is SP DSP Status (CHG / DisCHG), not a battery type. A SPA3000TL-BL
+        # read 0 while off and 6 while active (#510). No sensor reads it.
+        1041: {'name': 'sp_dsp_status', 'scale': 1, 'unit': ''},
 
         # BMS block (input registers) — documented in V1.39 as "BMS information 1082-1124".
         #
