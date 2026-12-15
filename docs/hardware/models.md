@@ -43,7 +43,7 @@ When you add the integration, it attempts to identify your inverter automaticall
 
 | Model | Range | PV Strings | VPP Support | Auto-detect | Tested | Notes |
 |-------|-------|-----------|-------------|-------------|--------|-------|
-| **SPF 3000-6000 ES PLUS** | 3–6 kW | 2 | Off-grid protocol | Manual | ✅ | No grid export; grid = AC input only |
+| **SPF 3000-6000 ES PLUS** | 3–6 kW | 2 | Off-grid protocol | Manual; DTC 20105 | ✅ | No grid export; grid = AC input only. Also used for the original **SPF 5000 ES** (not ES Plus), which reports DTC 20105 at holding register 43 and is auto-detected - confirmed on firmware 067.02/068.02 ([#444](https://github.com/0xAHA/Growatt_ModbusTCP/issues/444)) |
 
 ### Three-Phase
 
