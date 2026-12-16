@@ -230,3 +230,26 @@ def test_ct2_sensor_is_in_the_spa_sensor_set_only():
     owners = {k for k, p in _dp.INVERTER_PROFILES.items()
               if "extra_inverter_power" in p.get("sensors", set())}
     assert owners and all(_dp.INVERTER_PROFILES[k]["register_map"] == SPA for k in owners)
+
+
+# ---------------------------------------------------------------------------
+# Apparent power (input 2040/2041, #510)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("high, low, va", [
+    (0, 22059, 2205.9),     # SPA2, Load First, Vac1 x Iac1 = 2158.6 VA
+    (0, 2591, 259.1),       # kettle test, low load
+    (0, 27488, 2748.8),     # kettle test, 2729.8 W active at the same moment
+])
+def test_apparent_power_decodes(high, low, va):
+    data = _poll({2000: 6, 2040: high, 2041: low})
+    assert data.ac_apparent_power == pytest.approx(va)
+    assert "ac_apparent_power" not in data.unread_fields
+
+
+def test_apparent_power_is_offered_on_spa():
+    owners = {k for k, p in _dp.INVERTER_PROFILES.items()
+              if p["register_map"] == SPA}
+    assert owners
+    for k in owners:
+        assert "ac_apparent_power" in _dp.INVERTER_PROFILES[k]["sensors"], k

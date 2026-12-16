@@ -218,6 +218,15 @@ SPA_3000_6000_TL_BL = {
         2039: {'name': 'ac_current', 'scale': 0.1, 'unit': 'A',
                'desc': 'AC output current (Iac1, 0.1 A; confirmed #510)'},
 
+        # Pac1 - R-phase output apparent power, 0.1 VA (V1.39). #510 read it at three
+        # operating points: 2205.9 VA against Vac1 x Iac1 = 2158.6 VA (load changing
+        # during the capture), and 259.1 / 2748.8 VA in a kettle test, the latter just
+        # above the 2729.8 W active power at the same moment.
+        2040: {'name': 'ac_apparent_power_high', 'scale': 1, 'unit': '', 'pair': 2041},
+        2041: {'name': 'ac_apparent_power_low', 'scale': 1, 'unit': '', 'pair': 2040,
+               'combined_scale': 0.1, 'combined_unit': 'VA',
+               'desc': 'AC output apparent power (Pac1, 0.1 VA; #510)'},
+
         # Eac today / total — AC energy generated.
         #
         # Worth stating because it was an open question: an AC-coupled inverter with no

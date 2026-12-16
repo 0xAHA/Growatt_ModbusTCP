@@ -962,7 +962,9 @@ INVERTER_PROFILES = {
             # profile actually defines (1083/1085/1095/1096) create entities (#360).
             BMS_STATUS_HEALTH_SENSORS |
             STATUS_SENSORS |
-            SPA_EXTRA_INVERTER_SENSORS
+            SPA_EXTRA_INVERTER_SENSORS |
+            # Input 2040/2041, read at three operating points in #510.
+            {"ac_apparent_power"}
         ),
     },
 

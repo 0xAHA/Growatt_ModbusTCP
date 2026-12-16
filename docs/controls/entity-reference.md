@@ -1047,6 +1047,7 @@ Seen on two MOD TL3-X with holding 2 = `65535`
 |---|---|---|---|
 | Priority Mode | Select | Holding 1044 | Load First (0), Battery First (1), Grid First (2). Enabled by default from v2.0.9-b3 |
 | Extra Inverter Power | Sensor | Input 2102/2103 | Power measured by the CT2 clamp, usually on a second, AC-coupled PV inverter's output |
+| AC Apparent Power | Sensor | Input 2040/2041 | The SPA's own AC output in VA. Read at three operating points in [#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510): within about 2% of AC voltage x current, and just above the active power under a steady kettle load |
 
 **Priority Mode.** The protocol lists holding 1044 as read-only. On a SPA3000TL-BL it read
 `0`, `1`, `0` while Load First, Battery First and Load First were set in Shine, so it shows the

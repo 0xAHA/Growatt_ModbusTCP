@@ -1341,7 +1341,7 @@ sleep both disabled. Which change caused that is not established.
 | 2038 | Vac1 | SPA R-phase grid voltage | 0.1V | |
 | 2039 | Iac1 | SPA R-phase grid output current | 0.1A | |
 | 2040 | Pac1 H | SPA R-phase grid output apparent power (high) | 0.1VA | |
-| 2041 | Pac1 L | SPA R-phase grid output apparent power (low) | 0.1VA | |
+| 2041 | Pac1 L | SPA R-phase grid output apparent power (low) | 0.1VA | SPA3000TL-BL: 2205.9 VA against Vac1 x Iac1 = 2158.6 VA; 2748.8 VA against 2729.8 W active under a kettle load ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)) |
 | 2042–2052 | Reserved | Reserved | — | |
 | 2053 | Eac today H | SPA today generate energy (high) | 0.1kWh | |
 | 2054 | Eac today L | SPA today generate energy (low) | 0.1kWh | |
