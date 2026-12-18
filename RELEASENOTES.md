@@ -4,6 +4,31 @@
 
 ---
 
+## v2.0.9-b5
+
+Pre-release. Issues: #528, #515, #510, #517
+
+- **Customised entity IDs are no longer reset** (#528). An entity ID changed in Home
+  Assistant's entity settings reverted to the generated one on every restart and reload.
+  Only IDs still in the old v0.6.6 double-prefix form are renamed now. Applies to every
+  model. If you restored IDs by hand, they stay as they are after updating.
+- **A write to an inverter that is still waking is sent sooner** (#515). It skips the two
+  optional reads before writing, each of which could wait out a 12 s timeout. The write and
+  its read-back run as before.
+- **New on SPA: AC Apparent Power** (input 2040/2041) (#510). Agrees with AC voltage x
+  current to within about 2% on an SPA 3000TL-BL.
+- **SPA: Grid Power shows 0 W when the CT reads no import and no export** (#510). It was
+  estimated from load and battery instead, which left out an AC-coupled inverter and could
+  show its output as grid import.
+- **MOD/MID TL3-XH: DC-DC Temperature B shows unknown while the battery sleeps** (#517),
+  instead of 0.0 °C. It reads again when the battery wakes.
+
+Thanks @Poweriser-1 for tracing the entity ID reset to the line, @HA-Fredericia for the dawn
+write logs, @asmith-localphone for the SPA readings, and @TheSimmayor for three days of
+Temperature B history.
+
+---
+
 ## v2.0.9-b4
 
 Pre-release. Issues: #523, #510, #522, #517, #400
