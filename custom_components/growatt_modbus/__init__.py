@@ -47,8 +47,23 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
+def _is_v066_entity_id(entity_id: str, domain: str, device_slug: str, name_slug: str) -> bool:
+    """True only for the double-prefix ID that v0.6.6 generated.
+
+    v0.6.6 composed `{domain}.{device_slug}_{name_slug}_{...}` because the entity's name
+    still carried the integration name. Nothing else has that shape: not the ID the
+    integration generates now, not an ID Home Assistant de-duplicated with `_2`, and not
+    one the user chose in the entity settings. Only this shape needs migrating (#528).
+    """
+    return entity_id.startswith(f"{domain}.{device_slug}_{name_slug}_")
+
+
 def _migrate_entity_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Rename entity IDs in the registry to match the has_entity_name=True convention.
+    """Rename v0.6.6 double-prefix entity IDs to the has_entity_name=True convention.
+
+    Only IDs still in the v0.6.6 shape are renamed. Every other ID is left alone, above
+    all one the user set in the entity settings: this runs on every setup, and before
+    #528 it reverted customised IDs on every restart.
 
     With has_entity_name=True, HA composes entity IDs as:
       {domain}.{device_name_slug}_{entity_short_name_slug}
@@ -79,13 +94,16 @@ def _migrate_entity_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ent_name = entry.data['name']
     entity_registry = er.async_get(hass)
 
-    def _new_eid(domain: str, device_type: str, short_name: str) -> str:
+    def _device_slug(device_type: str) -> str:
         suffix = _DEVICE_SUFFIX.get(device_type)
-        dev_name = f"{ent_name} {suffix}" if suffix else ent_name
-        return f"{domain}.{ha_slugify(dev_name)}_{ha_slugify(short_name)}"
+        return ha_slugify(f"{ent_name} {suffix}" if suffix else ent_name)
 
-    def _try_rename(current_eid: str, expected_eid: str) -> None:
+    def _try_rename(current_eid: str, domain: str, device_type: str, short_name: str) -> None:
+        device_slug = _device_slug(device_type)
+        expected_eid = f"{domain}.{device_slug}_{ha_slugify(short_name)}"
         if current_eid == expected_eid:
+            return
+        if not _is_v066_entity_id(current_eid, domain, device_slug, ha_slugify(ent_name)):
             return
         try:
             entity_registry.async_update_entity(current_eid, new_entity_id=expected_eid)
@@ -98,13 +116,13 @@ def _migrate_entity_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
         uid = f"{entry.entry_id}_{sensor_key}"
         current = entity_registry.async_get_entity_id("sensor", DOMAIN, uid)
         if current:
-            _try_rename(current, _new_eid("sensor", get_device_type_for_sensor(sensor_key), sensor_def['name']))
+            _try_rename(current, "sensor", get_device_type_for_sensor(sensor_key), sensor_def['name'])
 
     # Binary sensor (inverter online)
     bin_uid = f"{entry.entry_id}_inverter_online"
     bin_current = entity_registry.async_get_entity_id("binary_sensor", DOMAIN, bin_uid)
     if bin_current:
-        _try_rename(bin_current, f"binary_sensor.{ha_slugify(ent_name)}_inverter_online")
+        _try_rename(bin_current, "binary_sensor", DEVICE_TYPE_INVERTER, "Inverter Online")
 
     # Select / Number / Time controls
     #
@@ -112,16 +130,10 @@ def _migrate_entity_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
     # drifted. It is missing export_limit_failed_power_rate, load_first_battery_minimum_soc,
     # grid_first_discharge_stopped_soc and batt_first_charge_stopped_soc.
     #
-    # The drift is not cosmetic. For any name missing here, this migration computes the
-    # expected entity_id from `.title()` while number.py builds the entity from the
-    # override — so the two disagree and this rename fights the platform on every setup.
-    # grid_first_discharge_stopped_soc is the clear case: number.py creates
-    # "Discharge Stopped SOC" and this renames it to "Grid First Discharge Stopped Soc".
-    #
-    # Not corrected here, deliberately: putting the four missing names back would rename
-    # those entities for everyone already running them, breaking automations that use the
-    # current IDs. That is a decision to take on its own, not a side effect of adding a
-    # control. The permanent fix is to import number.py's dict rather than restate it.
+    # Since #528 the drift only matters for an ID still in the v0.6.6 shape, which is the
+    # only kind renamed here. Before that, every setup renamed these four to the
+    # `.title()` form, so that is the ID existing installs now hold — leave it as is;
+    # changing it would break automations that use it.
     _NUMBER_FRIENDLY_OVERRIDES = {
         'active_power_rate': 'VPP Active Power Rate',
         'export_limit_w': 'VPP Export Limit (W)',
@@ -140,7 +152,7 @@ def _migrate_entity_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 continue
             friendly = _NUMBER_FRIENDLY_OVERRIDES.get(control_name, base_friendly) if domain == "number" else base_friendly
             device_type = get_device_type_for_control(control_name)
-            _try_rename(current, _new_eid(domain, device_type, friendly))
+            _try_rename(current, domain, device_type, friendly)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
