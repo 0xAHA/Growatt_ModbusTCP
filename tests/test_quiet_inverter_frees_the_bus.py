@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import importlib
 
+import logging
+
 import pytest
 from pymodbus.exceptions import ModbusIOException
 
@@ -327,3 +329,18 @@ def test_a_matching_read_back_is_verified(monkeypatch):
     client, result = _verified_write(monkeypatch, _Bus())   # reads back 0, as written
     assert result == (True, True)
     assert _gm.read_back_note(client) == "verified"
+
+
+def test_the_log_names_waking_when_both_reasons_apply(caplog):
+    """#515: the first block of a waking poll logged only "which normally answers", which
+    read as if the waking state had ended. It had not."""
+    bus = _Bus()
+    client = _client(bus)
+    _poll(client, bus)                      # every range answers once: history
+    client.end_poll_attempt()
+    bus.asleep = True
+    client._poll_recovering = True
+    with caplog.at_level(logging.INFO):
+        _poll(client, bus)
+    assert "still waking up" in caplog.text
+    assert "which normally answers" not in caplog.text

@@ -45,12 +45,14 @@ def _methods():
     assert {f.name for f in funcs} == wanted
     # Module-level helper the write path calls.
     funcs += [n for n in tree.body
-              if isinstance(n, ast.FunctionDef) and n.name == "_raw_value_from_display"]
+              if isinstance(n, ast.FunctionDef)
+              and n.name in {"_raw_value_from_display", "_inverter_waking", "_gate_readings"}]
     for f in funcs:
         f.decorator_list = []
     ns = {"_LOGGER": logging.getLogger("test"), "HomeAssistantError": _HomeAssistantError,
           "ModbusWriteError": _ModbusWriteError, "RATE_LIMITED_MESSAGE": "{name}",
-          "VPP_CONTROL_AVAILABILITY_FLAG": {}}
+          "VPP_CONTROL_AVAILABILITY_FLAG": {},
+          "read_back_note": lambda client: "verified"}
     exec(compile(ast.Module(body=funcs, type_ignores=[]), "number.py", "exec"), ns)
     return {name: ns[name] for name in wanted}
 
@@ -65,8 +67,10 @@ class _Client:
         self.holding = {2: holding2, 3: 100}
         self.writes = []
         self.verified_writes = []
+        self.reads = []
 
     def read_holding_registers(self, register, count):
+        self.reads.append(register)
         value = self.holding.get(register)
         return None if value is None else [value]
 
@@ -186,6 +190,41 @@ def test_unreadable_switch_keeps_the_normal_path():
     assert client.writes == []
     _set(entity, 80)
     assert tracked
+
+
+@pytest.mark.parametrize("holding2", [0xFFFF, 1])
+def test_a_waking_inverter_gets_no_pre_write_reads(holding2):
+    """#515: on a MOD TL3-X still waking at dawn, the read of holding 2 and the no-op
+    read of register 3 each waited out a 12 s timeout before the write was sent, and the
+    caller gave up at ~32 s. Both are optional; the write and its read-back are not."""
+    entity, client, _ = _entity(holding2)
+    client._poll_recovering = True
+    _set(entity, 100)
+    assert client.reads in ([], [3]), client.reads  # [3] only as a stored write's read-back
+    assert client.writes == [(3, 100)]
+
+
+def test_a_waking_inverter_uses_the_last_switch_reading():
+    """Holding 2 read 65535 earlier in the session: the write stays 'not stored' while
+    waking, rather than falling back to 'stored' and reading back a register that cannot
+    confirm it."""
+    entity, client, tracked = _entity(0xFFFF)
+    _set(entity, 80)                     # awake: holding 2 read and remembered
+    client.reads.clear()
+    client._poll_recovering = True
+    _set(entity, 60)
+    assert client.reads == []
+    assert client.writes[-1] == (3, 60)
+    assert client.verified_writes == []
+    assert tracked == []
+
+
+def test_an_awake_inverter_still_reads_both():
+    entity, client, _ = _entity(1)
+    client._poll_recovering = False
+    _set(entity, 100)
+    assert client.reads == [2, 3]
+    assert client.writes == []
 
 
 def test_only_register_3_is_gated():

@@ -1939,6 +1939,8 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
         if not cut_short or now - self._waking_answered_at >= WAKE_RECOVERY_MAX_S:
             self._waking = False
             self._waking_answered_at = None
+            # Read between polls too: a write skips its optional reads while waking.
+            self._client._poll_recovering = False
 
     def _fetch_data_direct(self, attempt: int = 1, attempts: int = 1) -> GrowattData | None:
         """One poll attempt over a connection this client owns outright. Bus already held.

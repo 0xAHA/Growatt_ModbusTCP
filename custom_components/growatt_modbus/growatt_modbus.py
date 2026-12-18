@@ -2213,10 +2213,12 @@ class GrowattModbus:
         elif outcome == 'silent':
             if not getattr(self, '_in_poll_attempt', False):
                 return
-            if not self._attempt_heard and key in self._ranges_answered:
-                reason = "which normally answers"
-            elif getattr(self, '_poll_recovering', False):
+            # Waking named first when both apply: the waking state is what governs the
+            # rest of the poll, and "normally answers" alone read as if it had ended (#515).
+            if getattr(self, '_poll_recovering', False):
                 reason = "while the inverter is still waking up after being unreachable"
+            elif not self._attempt_heard and key in self._ranges_answered:
+                reason = "which normally answers"
             else:
                 return
             self._attempt_silent = True

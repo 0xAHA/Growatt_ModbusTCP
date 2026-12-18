@@ -296,3 +296,22 @@ def test_each_attempt_is_closed_before_the_bus_is_released():
     rig.half_awake()
     assert rig.client.attempt_open_at_release
     assert not any(rig.client.attempt_open_at_release), rig.client.attempt_open_at_release
+
+
+def test_a_write_after_the_clean_poll_is_not_told_waking():
+    """#515: a write skips its optional reads while the client says it is waking. The
+    flag is set at the start of each poll, so without this it stayed True from the clean
+    poll until the next one, and a write in between skipped its no-op check."""
+    rig = _Rig()
+    rig.asleep()
+    rig.half_awake()
+    assert rig.client._poll_recovering is True, "between half-awake polls: still waking"
+    rig.clean()
+    assert rig.client._poll_recovering is False
+
+
+def test_a_waking_inverter_keeps_telling_writes_between_polls():
+    rig = _Rig()
+    rig.asleep()
+    rig.asleep()                            # the second poll after a failure is waking
+    assert rig.client._poll_recovering is True
