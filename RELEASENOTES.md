@@ -4,6 +4,23 @@
 
 ---
 
+## v2.0.9-b6
+
+Pre-release. Issues: #529, #515
+
+- **Serial: a read can no longer hold a CPU core while the inverter is off** (#529). On a USB or serial RS485
+  adapter, noise on the bus while the inverter was powered down could hold a CPU core near
+  100% until Home Assistant was restarted. A read now gives up after twice the timeout, or
+  once more bytes arrive than any Modbus reply holds, and fails like a normal timeout. One
+  warning is logged the first time. Applies to every serial connection; TCP is unaffected.
+- **A waking inverter is identified once it is fully awake** (#515). Model, serial and
+  firmware were read during the first poll after it started answering, when a MOD TL3-X could
+  return its firmware as `xx1.0`. They are now read on the first clean poll.
+
+Thanks @jcbaar for the CPU measurements, and @HA-Fredericia for the dawn logs.
+
+---
+
 ## v2.0.9-b5
 
 Pre-release. Issues: #528, #515, #510, #517
