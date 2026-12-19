@@ -67,6 +67,85 @@ except ImportError:  # pragma: no cover - pymodbus always provides this
 # Configure logging
 logger = logging.getLogger(__name__)
 
+# --- Bounded wait for a serial reply (#529) --------------------------------------------
+#
+# pymodbus waits for a reply in a loop (sync_get_response) that ends only when a valid
+# frame arrives or when a whole timeout passes with nothing received. Its RTU decoder
+# never discards bytes it cannot match. So a line that keeps delivering bytes that are not
+# a Modbus reply - noise on an RS485 bus left floating when the inverter powers down at
+# night - is neither: the loop never ends, the buffer grows, and each decode pass over it
+# gets slower. A MIN 3000 TL-XE on a USB adapter held a core at 95-98% for hours, and
+# disabling the integration could not stop it because the stuck call runs in a worker
+# thread nothing can interrupt.
+#
+# The bound: a reply wait ends after twice the configured timeout, or once more bytes
+# have arrived than any Modbus RTU reply can hold (256, plus a local echo of the request).
+# Either way recv returns nothing, which pymodbus already treats as a timeout. A working
+# link never comes near either limit.
+SERIAL_REPLY_WAIT_FACTOR = 2
+SERIAL_REPLY_MAX_BYTES = 512
+
+
+def _bounded_serial_client_class(base):
+    """Return a subclass of the pymodbus serial client with a bounded reply wait."""
+
+    class BoundedSerialClient(base):
+        def __init__(self, *args, **kwargs):
+            timeout = kwargs.get('timeout') or 3
+            self._reply_wait_s = float(timeout) * SERIAL_REPLY_WAIT_FACTOR
+            self._reply_deadline: Optional[float] = None
+            self._reply_bytes = 0
+            self._reply_noise_warned = False
+            super().__init__(*args, **kwargs)
+
+        def send(self, request, *args, **kwargs):
+            self._reply_deadline = time.monotonic() + self._reply_wait_s
+            self._reply_bytes = 0
+            return super().send(request, *args, **kwargs)
+
+        def _give_up(self, reason: str) -> bytes:
+            self._reply_deadline = None
+            try:
+                if self.socket is not None:
+                    self.socket.reset_input_buffer()
+            except Exception:  # pylint: disable=broad-except
+                pass
+            if not self._reply_noise_warned:
+                self._reply_noise_warned = True
+                logger.warning(
+                    "Serial port %s: giving up on a reply - %s. This is usually noise "
+                    "on an idle RS485 bus while the inverter is off; bias resistors on the "
+                    "adapter stop it. Further occurrences are logged at debug level.",
+                    getattr(self.comm_params, 'host', None) if hasattr(self, 'comm_params')
+                    else None,
+                    reason,
+                )
+            else:
+                logger.debug("Serial reply abandoned: %s", reason)
+            return b""
+
+        def recv(self, size):
+            deadline = self._reply_deadline
+            if deadline is not None and time.monotonic() > deadline:
+                return self._give_up(
+                    f"no valid frame within {self._reply_wait_s:.0f} s"
+                )
+            data = super().recv(size)
+            if data and deadline is not None:
+                self._reply_bytes += len(data)
+                if self._reply_bytes > SERIAL_REPLY_MAX_BYTES:
+                    return self._give_up(
+                        f"{self._reply_bytes} bytes received, more than any reply holds"
+                    )
+            return data
+
+    BoundedSerialClient.__name__ = f"Bounded{base.__name__}"
+    return BoundedSerialClient
+
+
+if SERIAL_AVAILABLE:
+    ModbusClient = _bounded_serial_client_class(ModbusClient)
+
 # --- Optional-register backoff --------------------------------------------------------
 # The optional VPP holding blocks (30100, 30200-30201, 30407-30410) are skipped for a
 # while after they fail, so firmware that genuinely does not implement them is not asked

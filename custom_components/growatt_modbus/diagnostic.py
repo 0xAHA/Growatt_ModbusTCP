@@ -2949,10 +2949,13 @@ def _export_registers_to_csv(hass, connection_type: str, host: str, port: int, d
             client = ModbusTcpClient(host=host, port=port, timeout=15)
             connection_str = f"{host}:{port}"
         else:  # serial
-            try:
+            # The integration's serial client, so a scan of a powered-down inverter on a
+            # noisy bus gives up like a poll does instead of spinning (#529).
+            from .growatt_modbus import SERIAL_AVAILABLE
+            if SERIAL_AVAILABLE:
+                from .growatt_modbus import ModbusClient as ModbusSerialClient
+            else:
                 from pymodbus.client import ModbusSerialClient
-            except ImportError:
-                from pymodbus.client.sync import ModbusSerialClient
 
             client = ModbusSerialClient(
                 port=device,

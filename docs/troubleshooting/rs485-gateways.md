@@ -301,7 +301,7 @@ holding 2. On the same MOD TL3-X each of those timed out at 12 s before the writ
 The write and its read-back still run. Holding 2 uses the last value read since Home
 Assistant started.
 
-In releases after v2.0.9-b5, the model, serial and firmware are read on the first poll
+From v2.0.9-b6, the model, serial and firmware are read on the first poll
 after waking ends, not while the inverter is still waking. Half-way through waking, the
 same MOD TL3-X returned its firmware as `xx1.0`; read once awake it was `DL1.0`.
 
@@ -354,6 +354,26 @@ Two consequences worth knowing:
 - **A slow or failing inverter slows the others**, because they wait for the bus. If one entry is much worse than the rest, disable it and see whether the others recover — that isolates the problem device quickly.
 
 Raising the scan interval is the main lever here, exactly as it is for a single unit.
+
+---
+
+## High CPU while the inverter is off
+
+Reported in [#529](https://github.com/0xAHA/Growatt_ModbusTCP/issues/529): a MIN on a USB
+RS485 adapter held a CPU core at 95-98% for hours after the inverter powered down at night.
+Disabling the integration did not stop it; only a restart did.
+
+The likely cause is noise. With the inverter off, nothing drives the A/B lines, and some
+adapters read the floating bus as a steady stream of random bytes. The Modbus library
+waited for a valid reply in that stream with no time limit.
+
+From **v2.0.9-b6**, a serial read gives up after twice the configured timeout, or once more
+bytes have arrived than any Modbus reply can hold. The read then fails like any other
+timeout. The first time this happens, the log gets one warning:
+`giving up on a reply ... usually noise on an idle RS485 bus`.
+
+**Bias resistors** on the adapter hold an idle bus in a defined state, so a dead bus reads as
+silence instead of noise. Some adapters have them built in or on a switch or jumper.
 
 ---
 
