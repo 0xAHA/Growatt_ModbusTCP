@@ -4,6 +4,46 @@
 
 ---
 
+## v2.0.9
+
+Promoted to stable from the pre-release line below (b1 through b6). Every change in that
+line is included, and nothing else. See each `v2.0.9-bN` section for the individual reports
+and hardware confirmations behind it.
+
+Issues: #400, #510, #515, #516, #517, #518, #522, #523, #528, #529
+
+The fixes most installs will notice:
+
+- **Serial: a read can no longer hold a CPU core while the inverter is off** (#529).
+  Confirmed on a MIN 3000TL-XE with an FTDI USB adapter. See b6.
+- **Customised entity IDs are no longer reset on restart or reload** (#528). Applies to
+  every model. See b5.
+- **Controls send one write at a time, and the latest request wins** (#510). See b4.
+- **Serial: an inverter that sleeps or wakes slowly no longer holds a shared adapter**
+  (#515). See b1 to b6.
+
+What you may notice on upgrading from v2.0.8:
+
+- **SPF:** Grid Import Energy and Grid Energy start reading. The Energy Dashboard may count
+  the lifetime total as one hour's import; correct that hour under **Developer tools >
+  Statistics** if it does. See b4.
+- **New entities:**
+  - MOD/MID TL3-XH and TL3-HU: Battery Average Cell Temperature and Battery Max Cell
+    Temperature.
+  - MOD/MID TL3-XH: DC-DC Temperature B.
+  - WIT: Battery Average Cell Temperature, and Real Output Power Percent (disabled by
+    default).
+  - SPA: AC Apparent Power.
+  - SPH-TL3: System Fault Word 0-7 (disabled by default).
+- **SPA:** Grid Power reads 0 W when the CT reads no import and no export.
+- **SPE 8000-12000 ES:** Generator Charge Current goes up to 250 A.
+
+Thanks to everyone who tested the betas and sent readings: @jcbaar, @HA-Fredericia,
+@Poweriser-1, @asmith-localphone, @TheSimmayor, @Wojak129, @therajuahammad, @Aston68 and
+@RcRaCk2k.
+
+---
+
 ## v2.0.9-b6
 
 Pre-release. Issues: #529, #515
