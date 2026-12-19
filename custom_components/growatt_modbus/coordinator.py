@@ -1975,7 +1975,12 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
                 # Previously called during async_config_entry_first_refresh, but that
                 # blocked the HA bootstrap executor and triggered a CancelledError on
                 # slow/offline inverters. Called here while the connection is still open.
-                if not self._identification_complete:
+                #
+                # Not while the inverter is still waking (#515). A MOD TL3-X half-way
+                # through waking answered the firmware registers with "xx1.0" and
+                # "xxxxxxxx0018"; read again once it was awake they were DL1.0 and
+                # DLAA05510018. It is read on the first poll after waking ends.
+                if not self._identification_complete and not self._waking:
                     self._read_device_identification()
                 # Before the disconnect - this path closes the socket on its way out.
                 self._refresh_inverter_clock()

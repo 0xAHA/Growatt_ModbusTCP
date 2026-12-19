@@ -53,10 +53,12 @@ def test_no_caller_gates_on_the_serial_number():
 def test_both_callers_gate_on_the_completion_flag():
     """Two call sites - the shared path and the direct path. v1.3.5 shipped a fix to one
     of two fetch paths and the other raised on every poll."""
-    assert SOURCE.count("if not self._identification_complete:") == 2, (
-        f"expected two gated callers, found "
-        f"{SOURCE.count('if not self._identification_complete:')}"
+    # The direct path also waits for waking to end (#515); its gate still starts with
+    # the completion flag.
+    gated = SOURCE.count("if not self._identification_complete:") + SOURCE.count(
+        "if not self._identification_complete and not self._waking:"
     )
+    assert gated == 2, f"expected two gated callers, found {gated}"
 
 
 def test_the_flag_starts_false():

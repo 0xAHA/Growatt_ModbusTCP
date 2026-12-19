@@ -295,10 +295,15 @@ so an inverter rejecting an address it does not have is not cut short. Writes ar
 of a poll: a write made while the other inverter is waking waits for the bus, then runs in
 full.
 
-In releases after v2.0.9-b4, a write to the inverter that is itself still waking skips its optional reads beforehand,
-the check that the value is already set and, on MOD, the read of holding 2. On the same
-MOD TL3-X each of those timed out at 12 s before the write was sent. The write and its
-read-back still run. Holding 2 uses the last value read since Home Assistant started.
+From v2.0.9-b5, a write to the inverter that is itself still waking skips its optional
+reads beforehand: the check that the value is already set and, on MOD, the read of
+holding 2. On the same MOD TL3-X each of those timed out at 12 s before the write was sent.
+The write and its read-back still run. Holding 2 uses the last value read since Home
+Assistant started.
+
+In releases after v2.0.9-b5, the model, serial and firmware are read on the first poll
+after waking ends, not while the inverter is still waking. Half-way through waking, the
+same MOD TL3-X returned its firmware as `xx1.0`; read once awake it was `DL1.0`.
 
 ### WIT: every unit answers on address 1, whatever ShineTools says
 

@@ -122,6 +122,12 @@ class _Coordinator:
     def _recheck_profile_against_dtc(self):
         pass
 
+    identifications = 0
+
+    def _read_device_identification(self):
+        self.identifications += 1
+        self._identification_complete = True
+
 
 def _run(answers, failures):
     client = _Client(answers)
@@ -315,3 +321,31 @@ def test_a_waking_inverter_keeps_telling_writes_between_polls():
     rig.asleep()
     rig.asleep()                            # the second poll after a failure is waking
     assert rig.client._poll_recovering is True
+
+
+# #515: identification read half-way through waking returned "xx1.0" / "xxxxxxxx0018" as
+# the firmware; read once awake it was DL1.0. It is taken only after waking ends.
+
+def _unidentified_rig():
+    rig = _Rig()
+    rig.coord._identification_complete = False
+    return rig
+
+
+def test_identification_waits_until_waking_ends():
+    rig = _unidentified_rig()
+    rig.asleep()
+    rig.asleep()
+    rig.half_awake()
+    rig.half_awake()
+    assert rig.coord.identifications == 0, "read while half-awake"
+    rig.clean()                            # ends waking - it still ran as waking
+    assert rig.coord.identifications == 0
+    rig.clean()
+    assert rig.coord.identifications == 1
+
+
+def test_an_inverter_awake_at_startup_is_identified_on_the_first_poll():
+    rig = _unidentified_rig()
+    rig.clean()
+    assert rig.coord.identifications == 1
