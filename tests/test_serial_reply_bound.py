@@ -31,6 +31,7 @@ class _NoisePort:
     """A floating RS485 bus: a byte roughly every millisecond, never a valid frame."""
 
     is_open = True
+    BYTES_PER_MS = 1
 
     def __init__(self):
         self._rng = random.Random(529)
@@ -38,7 +39,7 @@ class _NoisePort:
 
     @property
     def in_waiting(self):
-        return max(1, int((time.monotonic() - self._since) * 1000))
+        return max(1, int((time.monotonic() - self._since) * 1000 * self.BYTES_PER_MS))
 
     def read(self, size):
         self._since = time.monotonic()
@@ -128,8 +129,19 @@ def test_a_read_on_a_noisy_line_ends():
     )
 
 
+class _DenseNoisePort(_NoisePort):
+    """Enough noise to pass SERIAL_REPLY_MAX_BYTES inside one wait.
+
+    pymodbus 3.16 added its own deadline to sync_get_response, so on that version a slow
+    trickle of noise times out there before the guard sees it. Home Assistant 2026.12 pins
+    3.13.1, which has no deadline. This port trips the guard on either.
+    """
+
+    BYTES_PER_MS = 10
+
+
 def test_noise_is_reported_once_then_at_debug(caplog):
-    client = _client(_NoisePort())
+    client = _client(_DenseNoisePort())
     with caplog.at_level("DEBUG", logger=_gm.logger.name):
         for _ in range(2):
             finished, _, _ = _run_bounded(lambda: _read(client))
