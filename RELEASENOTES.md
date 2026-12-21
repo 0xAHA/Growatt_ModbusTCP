@@ -4,6 +4,33 @@
 
 ---
 
+## v2.0.10-b1
+
+Pre-release. Issues: #530, #524
+
+- **SPF/SPE: battery power is no longer 10 times too high with the wrong sign** (#530). A
+  battery power scale detected and stored on an earlier version replaced the documented
+  one, which also carries the sign. The stored scale is now ignored on these profiles, and
+  battery power is no longer withheld while the battery is under load. Applies to the SPF
+  3000-6000 ES PLUS and SPE 8000-12000 ES.
+- **SPF/SPE: Battery Current reads the BMS current** (input 205) (#530). Positive is
+  discharging. It read the AC charge current before, which is 0 while discharging. Matched a
+  JK BMS on an SPE 8000-12000 ES; the SPF uses the same protocol but is not yet checked on
+  hardware. If your inverter does not answer input 205, Battery Current shows unknown.
+- **MIN TL-XH2: new Max Output Power Rate control** (holding 3) (#524). Limits AC output to
+  a share of the rated power; confirmed on a MIN 3000TL-XH2. The value is not kept after
+  the inverter is switched off and on.
+- **Max Output Power Rate shows unknown if register 3 cannot be read**, instead of 100%.
+  Applies to every model with this control.
+- **MIN TL-XH2: VPP writes depend on which RJ45 port you use** (#524). Through the port
+  labelled SYN they are refused; through the port labelled RS485 they were accepted. See the
+  [Entity Reference](docs/controls/entity-reference.md).
+
+Thanks @rustem733 for the diagnosis and the BMS readings, and @mzurhorst for the power-limit
+and port tests.
+
+---
+
 ## v2.0.9
 
 Promoted to stable from the pre-release line below (b1 through b6). Every change in that
