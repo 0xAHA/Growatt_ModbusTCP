@@ -188,7 +188,7 @@ that model has, for most entries, never been verified against hardware. See
 | 30150 | Reserve | RW | UINT16 | - | 1 | - |
 | 30151 | Active power percentage derating | RW | UINT16 | % | 1 | Power limit percentage: [0,100], Default: 100 |
 | 30152 | Reserve | RW | UINT16 | - | 2 | - |
-| 30154 | Static active power limitation | RW | UINT16 | % | 1 | Power limit percent: [0,100], Default: 100, Actual active power is the less one, Not storage. Writes refused on a MIN 3000TL-XH2, FC 06 and FC 16 alike ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)) |
+| 30154 | Static active power limitation | RW | UINT16 | % | 1 | Power limit percent: [0,100], Default: 100, Actual active power is the less one, Not storage. On a MIN 3000TL-XH2, writes were refused (FC 06 and FC 16) through the SYN RJ45 port and accepted through the port labelled RS485 ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)) |
 | 30155 | EPS offline enable | RW | UINT16 | - | 1 | 0: not enabled, 1: enable, Default: 0 |
 | 30156 | EPS offline frequency | RW | UINT16 | 0.01Hz | 1 | 0:50Hz, 1:60Hz, Default: 0 |
 | 30157 | EPS offline voltage | RW | UINT16 | - | 1 | Default: 0 — WIT/WIS: 0:230V 1:208V 2:240V 3:220V 4:127V 5:277V 6:254V; MOD-XH/MID-XH/MOD/MID-HU: 0:230V 1:208V 2:240V 3:220V; SPH/SPA: 0:230V 1:208V 2:240V; other models: not used |
@@ -198,7 +198,7 @@ that model has, for most entries, never been verified against hardware. See
 | 30162 | Power factor | RW | UINT16 | - | 1 | [0,2000] ∪ [18000,20000], Default: 20000, Actual PF = (set value - 10000) * 0.0001 |
 | 30163 | Reserve | RW | INT16 | % | 1 | - |
 | 30164 | Reserve (reactive power curve) | RW | UINT16 | - | 36 | - |
-| 30200 | Export Limitation Enable | RW | UINT16 | - | 1 | 0: not enabled, 1: single machine enable (meter), Default: 0. V2.04 adds 2: reserved, 3: external CT, 4: internal CT - 3/4 on some models only (commercial ES). Writes refused (Illegal Function) on a MIN 3000TL-XH2 ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)) |
+| 30200 | Export Limitation Enable | RW | UINT16 | - | 1 | 0: not enabled, 1: single machine enable (meter), Default: 0. V2.04 adds 2: reserved, 3: external CT, 4: internal CT - 3/4 on some models only (commercial ES). Writes refused (Illegal Function) on a MIN 3000TL-XH2 through its SYN RJ45 port ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)) |
 | 30201 | Export Limitation power Rate | RW | INT16 | % | 1 | [-100,100], Default: 0, Positive=backflow, negative=fair current |
 | 30202 | Export Limitation Failure power Rate | RW | UINT16 | % | 1 | [0,100], Default: 0. V2.04 name: export power limit percentage in failure; 30202-30203 are shared |
 | 30203 | EMS Communicating Failure Time | RW | UINT16 | S | 1 | [1,300], Default: 30. V2.04 name: communication failure time; the inverter keeps normal power for this long after communication fails |

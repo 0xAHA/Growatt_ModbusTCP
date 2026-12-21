@@ -618,7 +618,8 @@ MIN_TL_XH2_3000_10000_V201 = {
     'notes': (
         'Second-generation TL-XH. Live data comes ONLY from the VPP ranges — legacy input '
         '0-124, 1000-1124 and 3000+ return Illegal Function. Legacy holding 3 (Active Power '
-        'Rate) does answer and act (#524). PV block layout differs from '
+        'Rate) does answer and act (#524). VPP writes are refused on the SYN port and '
+        'accepted on the port labelled RS485 (#524). PV block layout differs from '
         'VPP_V201_PV2_INPUT and is defined inline. Verified against the Growatt portal '
         'on a MIN 4200TL-XH2 (Issue #361).'
     ),
@@ -753,14 +754,10 @@ MIN_TL_XH2_3000_10000_V201 = {
     'holding_registers': {
         **VPP_V201_HOLDING_1P,
 
-        # VPP export limitation is refused here (#524). On a MIN 3000TL-XH2, every write to
-        # 30200 returned Illegal Function, and 30154 refused both FC 06 and FC 16 with the
-        # value unchanged. Both read back, which is why the controls used to be offered.
-        # Read-only so the VPP Export Limit select and number are not created.
-        30200: {**VPP_V201_HOLDING_1P[30200], 'access': 'RO',
-                'desc': '0=Disable, 1=Enable. Writes refused on MIN TL-XH2 (#524)'},
-        30201: {**VPP_V201_HOLDING_1P[30201], 'access': 'RO',
-                'desc': 'Export limit rate. Writes refused on MIN TL-XH2 (#524)'},
+        # VPP writes depend on the port (#524). On a MIN 3000TL-XH2 wired to the "SYN" RJ45
+        # port, writes to 30200 returned Illegal Function and 30154 refused FC 06 and FC 16.
+        # Wired to the port labelled "RS485" (VPP communication), FC 06 to 30154 was
+        # accepted and read back. The VPP Export Limit controls stay offered.
 
         # V1.39 Active Power Rate: maximum output as a percent of rated power. On the same
         # MIN 3000TL-XH2, writing 10 and 20 limited AC output to that share of the 3 kW

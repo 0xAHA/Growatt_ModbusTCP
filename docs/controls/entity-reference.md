@@ -917,11 +917,13 @@ post that on #461 if you can take it.
 
 **Limiting output.** Use **Max Output Power Rate**. On a MIN 3000TL-XH2, 10 % and 20 % limited
 AC output to that share of 3 kW, and the rate was gone after the inverter was switched off
-and on ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)). The VPP export
-limitation registers do not work on this model: writes to 30200 were refused, and 30154
-refused both Modbus write function codes. In releases after v2.0.9 the **VPP Export Limit
-Enable** and **VPP Export Limit Rate** controls are no longer offered on the XH2, and are
-removed from installs that had them.
+and on ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)).
+
+**Which RJ45 port you use matters for VPP writes.** On the same inverter, wired to the port
+labelled **SYN**, writes to the VPP registers were refused (Illegal Function on 30200, and
+30154 refused both Modbus write function codes). Wired to the port labelled **RS485**
+(VPP communication), a write to 30154 was accepted and read back. If the **VPP Export Limit**
+controls report Illegal Function, check which port your adapter is on.
 
 With these mapped, the **Set Battery Mode** action works on the XH2. `charge` at 25 % charged
 at about 600 W, a quarter of the 2.5 kW the battery reports as its maximum, and `release`

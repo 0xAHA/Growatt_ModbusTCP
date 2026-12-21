@@ -1,8 +1,12 @@
-"""MIN TL-XH2 power limiting: holding 3 works, VPP export limitation does not (#524).
+"""MIN TL-XH2 power limiting (#524).
 
-On a MIN 3000TL-XH2, every write to holding 30200 returned Illegal Function, and 30154
-refused FC 06 and FC 16 alike. Holding 3 (V1.39 Active Power Rate) accepted 10 and 20,
-the inverter limited its output to match, and the value was lost after an off/on cycle.
+On a MIN 3000TL-XH2, holding 3 (V1.39 Active Power Rate) accepted 10 and 20, the inverter
+limited its output to match, and the value was lost after an off/on cycle.
+
+The VPP export limitation registers depend on the RJ45 port: on the "SYN" port writes to
+30200 returned Illegal Function and 30154 refused FC 06 and FC 16, while on the port
+labelled "RS485" (VPP communication) an FC 06 write to 30154 was accepted. So the VPP
+Export Limit controls stay offered on the XH2.
 
 The control filters below are the ones number.py and select.py apply to every generic
 control; the HA platforms themselves need homeassistant to import.
@@ -33,8 +37,9 @@ def _offered(profile: str, control_name: str) -> bool:
 
 
 @pytest.mark.parametrize("control", ["vpp_export_limit_enable", "vpp_export_limit_power_rate"])
-def test_the_refused_export_limit_controls_are_not_offered(control):
-    assert not _offered(XH2, control)
+def test_the_export_limit_controls_stay_offered(control):
+    """Refused on the SYN port, accepted on the RS485 (VPP) port: not read-only."""
+    assert _offered(XH2, control)
 
 
 def test_max_output_power_rate_is_offered():
@@ -48,7 +53,6 @@ def test_it_still_checks_whether_the_write_is_stored():
 
 @pytest.mark.parametrize("control", ["vpp_export_limit_enable", "vpp_export_limit_power_rate"])
 def test_other_vpp_profiles_keep_the_export_limit_controls(control):
-    """Only the XH2 is shown to refuse them."""
     assert _offered("MIN_TL_XH_3000_10000_V201", control)
 
 
