@@ -6558,7 +6558,12 @@ class GrowattModbus:
                     data.active_power_rate = int(power_rate_regs[0])
                     data.max_output_power_rate = data.active_power_rate  # Alias for number entity
                     logger.debug("[POWER CTRL] Read active_power_rate: %s%%", data.active_power_rate)
+                else:
+                    # Unknown, not the dataclass default of 100 - a firmware that refuses
+                    # holding 3 would otherwise show a rate nobody read (#524).
+                    data.unread_fields.add('max_output_power_rate')
             except Exception as e:
+                data.unread_fields.add('max_output_power_rate')
                 logger.debug(f"Could not read active_power_rate register: {e}")
 
         # --- PV Startup Voltage (holding 17, MIC MIN-range) --- Read if present in profile

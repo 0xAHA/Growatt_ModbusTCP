@@ -913,6 +913,15 @@ post that on #461 if you can take it.
 | Remote Power Control Charging Time | Number | 30408 | 0–1440 min | Duration of the command. Disabled by default |
 | Remote Charge And Discharge Power | Number | 30409 | -100 to 100 % | Positive charges, negative discharges. Disabled by default |
 | VPP AC Charge Enable | Select | 30410 | Disabled / PV priority / AC priority | Allows charging from the grid. Disabled by default |
+| Max Output Power Rate | Number | holding 3 | 0–100 % | Limits AC output to a share of the rated power. Not stored on the unit tested: see [below](#max-output-power-rate-holding-3) |
+
+**Limiting output.** Use **Max Output Power Rate**. On a MIN 3000TL-XH2, 10 % and 20 % limited
+AC output to that share of 3 kW, and the rate was gone after the inverter was switched off
+and on ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)). The VPP export
+limitation registers do not work on this model: writes to 30200 were refused, and 30154
+refused both Modbus write function codes. In releases after v2.0.9 the **VPP Export Limit
+Enable** and **VPP Export Limit Rate** controls are no longer offered on the XH2, and are
+removed from installs that had them.
 
 With these mapped, the **Set Battery Mode** action works on the XH2. `charge` at 25 % charged
 at about 600 W, a quarter of the 2.5 kW the battery reports as its maximum, and `release`
@@ -961,7 +970,7 @@ The range is the inverter's MPPT window; the right value for you depends on your
 | **MOD / MID** TL3-XH | Yes | Persistent writes | Allow Grid Charge, Time Period Priority/Enable (×9) | Charge Rate, Charge Stop SOC, Grid Charge Stop SOC, Discharge Rate, Discharge Stop SOC, Time Period Start/End (×9) |
 | **MIN** (no battery) | No | — | — | — |
 | **MIN TL-XH** (with battery) | Yes | Persistent writes | Priority Mode, Allow Grid Charge and TOU Priority/Enable (Allow Grid Charge disabled by default) | Charge Rate, Charge Stop SOC, Discharge Stop SOC (plus TOU Start/End times ×9) |
-| **MIN TL-XH2** | Yes (timed) | VPP overrides | Remote Power Control Enable, VPP AC Charge Enable | On-Grid Discharge Stop SOC, Remote Power Control Charging Time, Remote Charge And Discharge Power |
+| **MIN TL-XH2** | Yes (timed) | VPP overrides | Remote Power Control Enable, VPP AC Charge Enable | On-Grid Discharge Stop SOC, Remote Power Control Charging Time, Remote Charge And Discharge Power, Max Output Power Rate |
 | **MIC** | No | Persistent writes | — | PV Startup Voltage (MIC MIN-range profile) |
 
 ---
@@ -1037,7 +1046,11 @@ V1.39 protocol). Before each write the integration reads it:
   again, because nothing on the inverter records what was written.
 
 Seen on two MOD TL3-X with holding 2 = `65535`
-([#501](https://github.com/0xAHA/Growatt_ModbusTCP/issues/501)).
+([#501](https://github.com/0xAHA/Growatt_ModbusTCP/issues/501)), and on a MIN 3000TL-XH2 with
+holding 2 = `0`, where the written rate was also gone after the inverter was switched off and
+on ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)).
+
+If register 3 cannot be read at all, the entity shows unknown instead of `100`.
 
 ---
 

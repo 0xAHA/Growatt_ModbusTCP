@@ -616,8 +616,9 @@ MIN_TL_XH2_3000_10000_V201 = {
     'name': 'MIN TL-XH2 3000-10000',
     'description': 'MIN series TL-XH2 hybrid with battery (3-10kW), VPP-only (30000+/31000+)',
     'notes': (
-        'Second-generation TL-XH. Serves ONLY the VPP ranges — legacy 0-124, 1000-1124 '
-        'and 3000+ all return Illegal Function. PV block layout differs from '
+        'Second-generation TL-XH. Live data comes ONLY from the VPP ranges — legacy input '
+        '0-124, 1000-1124 and 3000+ return Illegal Function. Legacy holding 3 (Active Power '
+        'Rate) does answer and act (#524). PV block layout differs from '
         'VPP_V201_PV2_INPUT and is defined inline. Verified against the Growatt portal '
         'on a MIN 4200TL-XH2 (Issue #361).'
     ),
@@ -751,6 +752,23 @@ MIN_TL_XH2_3000_10000_V201 = {
     },
     'holding_registers': {
         **VPP_V201_HOLDING_1P,
+
+        # VPP export limitation is refused here (#524). On a MIN 3000TL-XH2, every write to
+        # 30200 returned Illegal Function, and 30154 refused both FC 06 and FC 16 with the
+        # value unchanged. Both read back, which is why the controls used to be offered.
+        # Read-only so the VPP Export Limit select and number are not created.
+        30200: {**VPP_V201_HOLDING_1P[30200], 'access': 'RO',
+                'desc': '0=Disable, 1=Enable. Writes refused on MIN TL-XH2 (#524)'},
+        30201: {**VPP_V201_HOLDING_1P[30201], 'access': 'RO',
+                'desc': 'Export limit rate. Writes refused on MIN TL-XH2 (#524)'},
+
+        # V1.39 Active Power Rate: maximum output as a percent of rated power. On the same
+        # MIN 3000TL-XH2, writing 10 and 20 limited AC output to that share of the 3 kW
+        # rating, and the value was gone after an off/on cycle (#524). Holding 2 read 0,
+        # which V1.39 says means 3-5 are not stored - the Max Output Power Rate control
+        # reads it before each write (#501).
+        3: {'name': 'active_power_rate', 'scale': 1, 'unit': '%', 'access': 'RW',
+            'desc': 'Max output power % (V1.39 holding 3; confirmed on MIN 3000TL-XH2, #524)'},
 
         # Validated on a MIN 3000TL-XH2 with an APX 5.0M-B3 (#461), each by a real change,
         # a read-back and the inverter acting on it - with ShineWiFi connected and seen to
