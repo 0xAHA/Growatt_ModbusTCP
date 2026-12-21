@@ -2914,7 +2914,19 @@ class GrowattModbus:
         register_map = getattr(self, 'register_map', None)
         if not isinstance(register_map, dict):
             return True
-        return not register_map.get('battery_power_scale_confirmed', False)
+        if register_map.get('battery_power_scale_confirmed', False):
+            return False
+        # A negative documented scale carries the sign convention as well as the
+        # magnitude: SPF and SPE report discharge as positive, and -0.1 flips it. The
+        # detector only knows 0.1 and 1.0, and an override replaces combined_scale
+        # outright, so applying one there loses the sign - and a 1.0 also multiplies by
+        # ten. An SPE 8000-12000 ES showed a 350 W discharge as 3.2 kW of charging from a
+        # stored 1.0 (#530). Comparing a detected 0.1 against -0.1 would also mark every
+        # poll as disputed and withhold the reading.
+        documented = self._documented_battery_power_scale()
+        if documented is not None and documented < 0:
+            return False
+        return True
 
     def restore_battery_power_scale(self, scale: float) -> None:
         """Adopt a previously validated scale without treating detection as finished."""
@@ -2923,8 +2935,9 @@ class GrowattModbus:
             return
         if not self._battery_scale_detection_applies():
             logger.info(
-                "[SCALE] Ignoring a stored battery power scale of %sW: this profile's scale "
-                "is confirmed on hardware (#488).", scale,
+                "[SCALE] Ignoring a stored battery power scale of %sW: this profile's "
+                "documented scale is confirmed on hardware or carries the sign "
+                "(#488, #530).", scale,
             )
             return
         self._battery_power_scale_override = scale
