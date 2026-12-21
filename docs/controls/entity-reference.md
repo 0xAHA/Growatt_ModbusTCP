@@ -1085,6 +1085,13 @@ charging past it, to 81%, on surplus from an AC-coupled PV inverter on CT2, whil
 stopped grid charging at its 85% setting. The SPH-TL3 behaves the same way with its own PV
 (see [the three control blocks](#sph-hybrid-inverters) above).
 
+**AC Charge Enable (holding 1092) does not show whether the SPA may charge from the grid.**
+Two SPA3000TL-BL units read 1092 as `0` (Disabled) on every one of 224 reads across a
+Battery First window, while both charged from the grid at about 2.8 kW overnight, with no PV
+([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)). What writing `1` does on
+the SPA has not been tested. Battery First time slots and AC Charge Stop SOC are what
+governed grid charging on those units.
+
 **Grid Power when CT1 reads zero both ways.** The SPA's grid measurement is CT1, and the SPA
 cannot run without it, so CT1 reading 0 import and 0 export is shown as a balanced grid, 0 W.
 Before this, Grid Power was estimated from load and battery power in that case, which left out
