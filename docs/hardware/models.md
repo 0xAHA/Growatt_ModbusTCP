@@ -52,6 +52,7 @@ When you add the integration, it attempts to identify your inverter automaticall
 | **MID 15000-25000TL3-X** | 15–25 kW | 2 | No | VPP + Legacy | Model name | ⚠️ | Grid-tied |
 | **MOD 6000-15000TL3-X** | 6–15 kW | 3 | No | VPP + Legacy | DTC 5400 | ⚠️ | Grid-tied; grid flow sensors require Growatt smart meter (GOSS-W / SPM-S) |
 | **MOD 6000-15000TL3-XH** | 6–15 kW | 3 | Yes | VPP + Legacy | DTC 5400 | ✅ | Battery monitoring only (control pending) |
+| **MOD 3-15KTL3-HU** | 3–15 kW | 3 | Yes | VPP + Legacy | DTC 5401 | ✅ | Uses the MOD TL3-XH profile ([#228](https://github.com/0xAHA/Growatt_ModbusTCP/issues/228)). Leave "I have an Off-Grid (SPF) inverter" unticked during setup |
 | **SPA-TL3 4000-10000** | 4–10 kW | None | Yes | VPP + Legacy | DTC 3725 | ✅ | AC-coupled storage only — no PV DC inputs. Shares the SPH-TL3 register map |
 | **SPH-TL3 3000-10000** | 3–10 kW | 2 | Yes | VPP + Legacy | DTC | ✅ | Tested: SPH 8000TL3 BH-UP |
 | **TL3-S 3000-15000** | 3–15 kW | 2 | No | Legacy only | DTC 2049 | ✅ | Grid-tied. Tested on firmware DH1.0 (#299) and dhaa01 (#432) - dhaa01 refuses reads over 50 registers, which the profile now allows for. Before v2.0.8, Energy Today showed string 2 only, Energy Total wrapped at 6553.6 kWh, and phase voltage/current were shifted by one phase ([#508](https://github.com/0xAHA/Growatt_ModbusTCP/issues/508)) |
@@ -267,7 +268,7 @@ If auto-detection fails (or you want to override), choose based on:
 |-------------|-----------|---------|-------|------|
 | MID 15000-25000TL3-X | 2 | No | 15–25 kW | Grid-tied only |
 | MOD 6000-15000TL3-X | 3 | No | 6–15 kW | Grid-tied only; grid flow sensors require smart meter |
-| MOD 6000-15000TL3-XH | 3 | Yes | 6–15 kW | Hybrid with battery |
+| MOD 6000-15000TL3-XH | 3 | Yes | 6–15 kW | Hybrid with battery, including the MOD 3-15KTL3-HU |
 | SPA-TL3 (AC Storage, 3-Phase) 4-10kW | None | Yes | 4–10 kW | AC-coupled battery storage only (no PV inputs) |
 | SPH-TL3 3000-10000 | 2 | Yes | 3–10 kW | Hybrid with battery |
 | WIT 4000-15000TL3 | 2 | Yes | 4–15 kW | Hybrid, advanced VPP control |
