@@ -427,6 +427,14 @@ operating points
 ([#523](https://github.com/0xAHA/Growatt_ModbusTCP/issues/523)). Up to v2.0.8 all four
 sensors read 0 on every SPF.
 
+**Battery Current is the BMS current (input 205).** Positive is discharging, negative is
+charging. On an SPE 8000-12000 ES it matched a JK BMS within a few percent while charging,
+discharging and near idle
+([#530](https://github.com/0xAHA/Growatt_ModbusTCP/issues/530)); the SPF 3000-6000 ES PLUS
+uses the same protocol, but this is not yet checked on one. If your unit does not answer
+input 205 (for example with no BMS communication), Battery Current shows unknown. Up to
+v2.0.9 it read input 68, which is the AC charge current and is 0 while discharging.
+
 **Notes:**
 - SPF is an off-grid inverter — there is no grid export. The grid is treated as an AC input source for charging/backup.
 - `battery_type` (register 39) controls charging voltage thresholds. Changing this incorrectly can damage batteries. Verify your battery chemistry before writing.

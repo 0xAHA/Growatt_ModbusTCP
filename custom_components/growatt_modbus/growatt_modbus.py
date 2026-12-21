@@ -3491,6 +3491,13 @@ class GrowattModbus:
         
         # Find min and max addresses to read
         addresses = list(input_regs.keys())
+        # Registers marked 'optional_read' are requested one at a time after the main
+        # ranges (#530). Folding one into a range would widen a read whose failure can
+        # end the whole poll - input 205 on SPF/SPE would add a 125-205 block to the base
+        # range, which is fatal there - for a value the unit may simply not have.
+        optional_addrs = sorted(a for a, r in input_regs.items() if r.get('optional_read'))
+        if optional_addrs:
+            addresses = [a for a in addresses if a not in optional_addrs]
         if not addresses:
             logger.error("No input registers defined in map")
             return None
@@ -3938,6 +3945,31 @@ class GrowattModbus:
                     # Populate cache
                     for i, value in enumerate(registers):
                         self._register_cache[min_addr_block + i] = value
+
+        # Optional single registers (#530). A refusal leaves the register out of the cache,
+        # so its field reads as unread rather than 0, and the read is retried after the
+        # same window as the optional VPP ranges. Skipped when nothing else answered, so a
+        # dead link is not probed once more per optional register.
+        if optional_addrs and self._register_cache:
+            for _oaddr in optional_addrs:
+                _okey = (_oaddr, 1)
+                _oprev = self._failed_optional_ranges.get(_okey)
+                if _oprev and time.time() - _oprev[0] < 300:
+                    continue
+                _oregs = self.read_input_registers(_oaddr, 1, log_errors=False)
+                if _oregs:
+                    self._register_cache[_oaddr] = _oregs[0]
+                    self._failed_optional_ranges.pop(_okey, None)
+                    self._optional_failure_kinds.pop(('range', _okey), None)
+                else:
+                    _ocount = (_oprev[1] + 1) if _oprev else 1
+                    self._failed_optional_ranges[_okey] = (time.time(), _ocount)
+                    self._note_optional_failure_kind(('range', _okey))
+                    if _ocount == 1:
+                        logger.debug(
+                            "Optional input register %d did not answer - retrying in 300s",
+                            _oaddr,
+                        )
 
         # Safety net: if every range failed or was suppressed the cache is empty and every
         # field below would decode to 0. Returning that as valid data makes the coordinator
@@ -5889,6 +5921,10 @@ class GrowattModbus:
             else:
                 data.battery_current = 0.0
                 self._battery_current_candidates_agree = False
+                # The profile maps a battery current that did not answer (an optional
+                # read, #530): unknown, not a measured 0 A.
+                if seen_current_addrs:
+                    data.unread_fields.add('battery_current')
 
             # Battery SOC (use smart fallback if multiple ranges available)
             value = self._get_register_value_with_fallback('battery_soc')

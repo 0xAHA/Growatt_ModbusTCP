@@ -414,7 +414,7 @@
 | 65 | Eac_dischrToday L | AC discharge energy today (low) | 0.1 | kWh | Grid passed through to the loads. Grid import on SPF is this plus AC charge (56-59), see row 57 ([#523](https://github.com/0xAHA/Growatt_ModbusTCP/issues/523)) |
 | 66 | Eac_dischrTotal H | AC discharge energy total (high) | 0.1 | kWh |  |
 | 67 | Eac_dischrTotal L | AC discharge energy total (low) | 0.1 | kWh |  |
-| 68 | ACChrCurr | AC charge battery current | 0.1 | A |  |
+| 68 | ACChrCurr | AC charge battery current | 0.1 | A | Not battery current: 0 while discharging ([#530](https://github.com/0xAHA/Growatt_ModbusTCP/issues/530)) |
 | 69 | AC_DisChrWatt H | AC discharge watt (high) | 0.1 | W |  |
 | 70 | AC_DisChrWatt L | AC discharge watt (low) | 0.1 | W |  |
 | 71 | AC_DisChrVA H | AC discharge apparent power (high) | 0.1 | VA |  |
@@ -461,7 +461,7 @@
 | 202 | BMS_WarnInfo_old | BMS warning info (legacy) | - | - | Bit field, see note *11 |
 | 203 | BMS_SOC | BMS state of charge | 1 | % | 1~100 |
 | 204 | BMS_BatteryVolt | BMS average voltage | 0.01 | V |  |
-| 205 | BMS_BatteryCurr | BMS average current | 0.1 | A | signed int16; see note *12 |
+| 205 | BMS_BatteryCurr | BMS average current | 0.1 | A | signed int16; see note *12. + charging; matched a JK BMS on an SPE 8000-12000 ES at three points ([#530](https://github.com/0xAHA/Growatt_ModbusTCP/issues/530)) |
 | 206 | BMS_BatteryTemp | BMS average temperature | 0.1 | °C | signed int16 |
 | 207 | BMS_MaxCurrChg | BMS maximum charge current | 0.1 | A |  |
 | 208 | BMS_CVolt | BMS float charge voltage | 0.01 | V | see note *13 |
