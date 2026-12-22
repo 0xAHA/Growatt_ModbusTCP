@@ -79,7 +79,7 @@ that model has, for most entries, never been verified against hardware. See
 | 21304 | SPM 3000-6000TL-HU | SPH/SPM HU (8-10kW) | :material-check-circle:{ .dtc-ok }&nbsp;Confirmed |
 | 21305 | SPM 3000-6000TL-HU(BR) | SPH/SPM HU (8-10kW) | :material-help-circle:{ .dtc-unknown }&nbsp;Unconfirmed |
 | 21308 | SPM 3000-6000TL-HU(IT) | SPH/SPM HU (8-10kW) | :material-help-circle:{ .dtc-unknown }&nbsp;Unconfirmed |
-| 21309 | SPM 2500-6000TL-HU(EU) | SPH/SPM HU (8-10kW) | :material-help-circle:{ .dtc-unknown }&nbsp;Unconfirmed |
+| 21309 | SPM 2500-6000TL-HU(EU) | SPH/SPM HU (8-10kW) | :material-check-circle:{ .dtc-ok }&nbsp;Confirmed |
 | 5001 | MID 17-25KTL3-X; MID 20-30KTL3-X2; MID 25-30KTL3-X2 Pro/X2 Pro.E; MID 33-50KTL3-X2/X2 Pro/X2 Pro.E; MID 30-40KTL3-X; MID 33-36KTL3-X(Pro.E); MID 3-33KTL3-X3 | MID (15-25kW) | :material-check-circle:{ .dtc-ok }&nbsp;Confirmed |
 | 5002 | MOD 3-15KTL3-X; MOD 3-15KTL3-X2(Pro); MOD 12-20KTL3-X2; MOD 12-20KTL3-X2(E); MOD 3-33KTL3-X3 | MID (15-25kW) | :material-check-circle:{ .dtc-ok }&nbsp;Confirmed |
 | 5003 | MAC 30-70KTL3-X; MAC 15-36KTL3-XL; MAC 50-70KTL3-X2; MAC 30-36KTL3-XL2 | MID (15-25kW) | :material-help-circle:{ .dtc-unknown }&nbsp;Unconfirmed |

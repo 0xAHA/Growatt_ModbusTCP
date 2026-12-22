@@ -528,7 +528,7 @@ DTC_REGISTRY: dict[int, DtcEntry] = {
     ),
     21309: DtcEntry(
         'SPM 2500-6000TL-HU(EU)', 'sph_8000_10000_hu',
-        ASSUMED, 'no device report; regional variant of 21304, which is confirmed on this profile',
+        CONFIRMED, 'SPM 6000TL-HU, firmware UL2.61, VPP V2.04, register scan #532',
     ),
 
     # -- SPA series — AC-coupled storage, NO solar DC inputs --

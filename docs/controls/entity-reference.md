@@ -60,6 +60,15 @@ Changes to one control made in quick succession, such as several clicks on a num
 | Grid First Period 2/3 | Time / Select | 1083-1088 | as above | Discharge schedule slots 2 and 3 |
 | Battery First / Grid First 4-6 | Time / Select | 1017-1034 | as above | Extra slots - see the note below |
 
+**SPH/SPM HU models do not answer the 1000+ battery controls above.** They are not offered
+on HU. In releases after v2.0.10-b1 the HU profile carries the VPP holding block instead, the same one
+the SPH V2.01 profiles use: Control Authority (30100), VPP Export Limit Enable and Rate
+(30200-30201), and Remote Power Control, Duration, Charge/Discharge Power and VPP AC Charge
+Enable (30407-30410). They behave as described for [WIT](#wit-commercial-hybrid-inverters),
+including going unavailable on a unit that does not answer the block. An SPM 6000TL-HU on VPP
+V2.04 answered all of them ([#532](https://github.com/0xAHA/Growatt_ModbusTCP/issues/532));
+writes through them have not yet been tested on HU hardware.
+
 **Two independent schedules.** Battery First (1100-1108) is the charge schedule and Grid
 First (1080-1088) is the discharge/export schedule. They run concurrently and do not
 conflict - confirmed on an SPH 3600 running one of each simultaneously for several hours
@@ -234,7 +243,7 @@ appears as the firmware of the **Battery** device in Home Assistant.
 Charge Stop SOC and AC Charge Enable — an overlap that runs through this whole protocol.
 
 **Notes:**
-- All SPH variants share the same 1000+ register range — controls apply across 3–6kW, 7–10kW, and HU variants automatically.
+- SPH 3-6kW and 7-10kW share the same 1000+ control range. HU models do not answer it; see the HU note under the control table.
 - Time periods use HHMM format: `530` = 05:30, `2300` = 23:00.
 - Controls are polled on every coordinator update and reflected in Home Assistant state without restart.
 
@@ -1094,6 +1103,12 @@ It caps charging **from the grid** only. With it at 75% in Load First, a SPA3000
 charging past it, to 81%, on surplus from an AC-coupled PV inverter on CT2, while another
 stopped grid charging at its 85% setting. The SPH-TL3 behaves the same way with its own PV
 (see [the three control blocks](#sph-hybrid-inverters) above).
+
+**AC Charge Power Rate (holding 1090) does not limit charging in Load First.** The protocol
+defines it as the charge power rate *when Battery First*. With it at 0% in Load First, a
+SPA3000TL-BL still charged at about 1.06 kW from surplus on CT2, against 0.99 kW at 100%
+([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)). Discharge Power Rate
+(1070) is likewise the rate *when Grid First*.
 
 **AC Charge Enable (holding 1092) does not show whether the SPA may charge from the grid.**
 Two SPA3000TL-BL units read 1092 as `0` (Disabled) on every one of 224 reads across a
