@@ -4,6 +4,19 @@
 
 ---
 
+## v2.0.10-b2
+
+Pre-release. Issues: #532
+
+- **SPH/SPM HU: VPP controls are now offered** (#532). Control Authority, VPP Export Limit
+  Enable and Rate, Remote Power Control, Duration, Charge/Discharge Power and VPP AC Charge
+  Enable appear on SPH/SPM HU units, as on the SPH V2.01 profiles. A unit that does not
+  answer them shows those controls unavailable. Every register answered on an SPM 6000TL-HU
+  (VPP V2.04); writes are not yet tested on HU hardware. Thanks @Kevin-ux7777.
+- **SPM 2500-6000TL-HU(EU) (DTC 21309) is now confirmed** on the SPH/SPM HU profile (#532).
+
+Also includes everything in v2.0.10-b1 below.
+
 ## v2.0.10-b1
 
 Pre-release. Issues: #530, #524
