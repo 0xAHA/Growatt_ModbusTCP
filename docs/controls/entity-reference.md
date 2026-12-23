@@ -931,10 +931,18 @@ post that on #461 if you can take it.
 | Remote Charge And Discharge Power | Number | 30409 | -100 to 100 % | Positive charges, negative discharges. Disabled by default |
 | VPP AC Charge Enable | Select | 30410 | Disabled / PV priority / AC priority | Allows charging from the grid. Disabled by default |
 | Max Output Power Rate | Number | holding 3 | 0–100 % | Limits AC output to a share of the rated power. Not stored on the unit tested: see [below](#max-output-power-rate-holding-3) |
+| Static Active Power Limit | Number | 30154 | 0–100 % | Limits AC output to a share of the rated power, only while Control Authority is Enabled. Not stored. Disabled by default |
 
 **Limiting output.** Use **Max Output Power Rate**. On a MIN 3000TL-XH2, 10 % and 20 % limited
 AC output to that share of 3 kW, and the rate was gone after the inverter was switched off
 and on ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)).
+
+Holding 3 is not answered through the port labelled **RS485**. On that port, use **Static
+Active Power Limit** (30154) instead. It took effect only after **Control Authority** was set
+to Enabled; with Control Authority off, the inverter ignored the percentage (#524). Both are
+disabled by default: enable them under the device's entities. Set Control Authority back to
+Disabled when you are done, because while it is on the inverter's own time-of-use schedule
+is not in effect.
 
 **Which RJ45 port you use matters for VPP writes.** On the same inverter, wired to the port
 labelled **SYN**, writes to the VPP registers were refused (Illegal Function on 30200, and

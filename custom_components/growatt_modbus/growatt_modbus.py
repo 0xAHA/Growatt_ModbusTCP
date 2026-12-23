@@ -690,6 +690,8 @@ class GrowattData:
     vpp_export_limit_enable: int = 0          # 0=Disabled, 1=Enabled
     vpp_export_limit_power_rate: int = 0      # -100 to +100% (positive=export, 0=zero export)
     vpp_export_limit_available: bool = False  # True if inverter actually responded to registers 30200-30201
+    static_active_power_limit: int = 0        # 0-100 % of rated power (VPP 30154, not stored)
+    vpp_static_power_limit_available: bool = False  # True if inverter actually responded to register 30154
     vpp_control_authority_available: bool = False  # True if inverter actually responded to register 30100
     vpp_remote_power_available: bool = False  # True if inverter actually responded to registers 30407-30410
 
@@ -7230,6 +7232,22 @@ class GrowattModbus:
             except Exception as e:
                 _vpp_block_failed(30200, "Registers 30200-30201 (export limit)")
                 logger.debug(f"Could not read VPP export limitation registers 30200-30201: {e}")
+
+        # Static active power limitation (30154). Only the MIN TL-XH2 maps it (#524).
+        if 30154 in holding_map and not _vpp_block_skipped(30154):
+            try:
+                vpp_limit_regs = self.read_holding_registers(30154, 1)
+                if vpp_limit_regs is not None and len(vpp_limit_regs) >= 1:
+                    data.static_active_power_limit = int(vpp_limit_regs[0])
+                    data.vpp_static_power_limit_available = True
+                    self._failed_optional_holding_addrs.pop(30154, None)
+                    self._optional_failure_kinds.pop(('holding', 30154), None)
+                    logger.debug("[VPP] static_active_power_limit=%s%%", data.static_active_power_limit)
+                else:
+                    _vpp_block_failed(30154, "Register 30154 (static active power limitation)")
+            except Exception as e:
+                _vpp_block_failed(30154, "Register 30154 (static active power limitation)")
+                logger.debug(f"Could not read VPP static active power limitation register 30154: {e}")
 
         # Remote Power Control (30407-30410)
         if any(reg in holding_map for reg in [30407, 30408, 30409, 30410]) and not _vpp_block_skipped(30407):

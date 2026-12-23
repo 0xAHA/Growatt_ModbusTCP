@@ -333,6 +333,21 @@ WRITABLE_REGISTERS = {
         'signed': True,
         'desc': 'Export limit power rate (0–100%; 0=zero export, 100=full export). Negative values trigger WIT warning 401 fault state.'
     },
+    'static_active_power_limit': {
+        # VPP 30154, % of rated power, not stored. On a MIN 3000TL-XH2 wired to the RS485
+        # port it limited output only after Control Authority (30100) was set to 1; with
+        # 30100 at 0 the percentage was ignored (#524). Off by default for the same reason
+        # as control_authority: the authority it depends on takes the TOU schedule out of
+        # circuit (#373).
+        'label': 'Static Active Power Limit',
+        'disabled_by_default': True,
+        'register': 30154,
+        'scale': 1,
+        'valid_range': (0, 100),
+        'unit': '%',
+        'only_profiles': ['MIN_TL_XH2_3000_10000_V201'],
+        'desc': 'Output limit as a percent of rated power. Takes effect only while Control Authority (30100) is Enabled. Not stored.'
+    },
     'remote_power_control_enable': {
         # Off by default: a standing control_authority silently removes the TOU
         # schedule from circuit, and the loss shows up as cheap-rate charging that
@@ -1236,6 +1251,7 @@ VPP_CONTROL_AVAILABILITY_FLAG = {
     'control_authority': 'vpp_control_authority_available',               # 30100
     'vpp_export_limit_enable': 'vpp_export_limit_available',              # 30200
     'vpp_export_limit_power_rate': 'vpp_export_limit_available',          # 30201
+    'static_active_power_limit': 'vpp_static_power_limit_available',      # 30154
     'remote_power_control_enable': 'vpp_remote_power_available',          # 30407
     'remote_power_control_charging_time': 'vpp_remote_power_available',   # 30408
     'remote_charge_and_discharge_power': 'vpp_remote_power_available',    # 30409

@@ -758,6 +758,13 @@ MIN_TL_XH2_3000_10000_V201 = {
         # port, writes to 30200 returned Illegal Function and 30154 refused FC 06 and FC 16.
         # Wired to the port labelled "RS485" (VPP communication), FC 06 to 30154 was
         # accepted and read back. The VPP Export Limit controls stay offered.
+        #
+        # 30154, static active power limitation, % of rated power, not stored. Through the
+        # RS485 port it limited output only once Control Authority (30100) was 1; with
+        # 30100 at 0 the written percentage was ignored (#524). Holding 3 below does not
+        # answer on that port, so this is the output limit that works there.
+        30154: {'name': 'static_active_power_limit', 'scale': 1, 'unit': '%', 'access': 'RW',
+                'desc': 'Static active power limitation % (VPP 30154; needs 30100 = 1, #524)'},
 
         # V1.39 Active Power Rate: maximum output as a percent of rated power. On the same
         # MIN 3000TL-XH2, writing 10 and 20 limited AC output to that share of the 3 kW

@@ -79,3 +79,51 @@ def test_a_read_rate_is_published():
 def test_a_refused_read_is_unknown_not_100():
     data = _client({}).read_all_data()
     assert "max_output_power_rate" in data.unread_fields
+
+
+# ---------------------------------------------------------------------------
+# Static active power limitation, VPP holding 30154 (#524)
+#
+# Holding 3 does not answer on the RS485 (VPP) port. Through that port 30154 limited
+# output once Control Authority (30100) was 1, and was ignored while it was 0.
+# ---------------------------------------------------------------------------
+
+LIMIT = "static_active_power_limit"
+
+
+def test_static_limit_is_offered_on_the_xh2():
+    assert _offered(XH2, LIMIT)
+
+
+@pytest.mark.parametrize("profile", sorted(p for p in _const.REGISTER_MAPS if p != XH2))
+def test_static_limit_is_offered_nowhere_else(profile):
+    assert not _offered(profile, LIMIT)
+
+
+def test_static_limit_is_off_by_default():
+    """It depends on Control Authority, which takes the TOU schedule out of circuit."""
+    assert _const.WRITABLE_REGISTERS[LIMIT]["disabled_by_default"] is True
+
+
+def test_static_limit_is_gated_on_its_own_read():
+    assert _const.VPP_CONTROL_AVAILABILITY_FLAG[LIMIT] == "vpp_static_power_limit_available"
+
+
+def test_static_limit_reading_is_published():
+    data = _client({30154: 40}).read_all_data()
+    assert data.static_active_power_limit == 40
+    assert data.vpp_static_power_limit_available is True
+
+
+def test_a_refused_static_limit_read_is_not_published():
+    client = _client({})
+    plain = client.read_holding_registers
+
+    def refuse_30154(start, count):
+        if start <= 30154 < start + count:
+            return None
+        return plain(start, count)
+
+    client.read_holding_registers = refuse_30154
+    data = client.read_all_data()
+    assert data.vpp_static_power_limit_available is False

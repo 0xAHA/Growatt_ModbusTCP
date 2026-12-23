@@ -188,7 +188,7 @@ that model has, for most entries, never been verified against hardware. See
 | 30150 | Reserve | RW | UINT16 | - | 1 | - |
 | 30151 | Active power percentage derating | RW | UINT16 | % | 1 | Power limit percentage: [0,100], Default: 100 |
 | 30152 | Reserve | RW | UINT16 | - | 2 | - |
-| 30154 | Static active power limitation | RW | UINT16 | % | 1 | Power limit percent: [0,100], Default: 100, Actual active power is the less one, Not storage. On a MIN 3000TL-XH2, writes were refused (FC 06 and FC 16) through the SYN RJ45 port and accepted through the port labelled RS485 ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)) |
+| 30154 | Static active power limitation | RW | UINT16 | % | 1 | Power limit percent: [0,100], Default: 100, Actual active power is the less one, Not storage. On a MIN 3000TL-XH2, writes were refused (FC 06 and FC 16) through the SYN RJ45 port and accepted through the port labelled RS485, where it limited output only while 30100 was 1 ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)) |
 | 30155 | EPS offline enable | RW | UINT16 | - | 1 | 0: not enabled, 1: enable, Default: 0 |
 | 30156 | EPS offline frequency | RW | UINT16 | 0.01Hz | 1 | 0:50Hz, 1:60Hz, Default: 0 |
 | 30157 | EPS offline voltage | RW | UINT16 | - | 1 | Default: 0 — WIT/WIS: 0:230V 1:208V 2:240V 3:220V 4:127V 5:277V 6:254V; MOD-XH/MID-XH/MOD/MID-HU: 0:230V 1:208V 2:240V 3:220V; SPH/SPA: 0:230V 1:208V 2:240V; other models: not used |

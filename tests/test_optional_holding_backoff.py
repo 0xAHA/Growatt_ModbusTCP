@@ -465,6 +465,7 @@ def test_availability_map_covers_every_vpp_block_control():
         30100: 'vpp_control_authority_available',
         30200: 'vpp_export_limit_available',
         30201: 'vpp_export_limit_available',
+        30154: 'vpp_static_power_limit_available',
         30407: 'vpp_remote_power_available',
         30408: 'vpp_remote_power_available',
         30409: 'vpp_remote_power_available',

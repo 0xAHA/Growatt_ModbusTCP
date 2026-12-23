@@ -306,6 +306,7 @@ class GrowattGenericNumber(GrowattEntity, NumberEntity):
             'ac_to_bat_volt': 'mdi:battery-charging',
             'bat_low_cutoff': 'mdi:battery-off-outline',
             'vpp_export_limit_power_rate': 'mdi:transmission-tower-export',
+            'static_active_power_limit': 'mdi:speedometer',
             'load_first_battery_minimum_soc': 'mdi:battery-sync',
         }
         return icon_map.get(control_name, 'mdi:tune')
