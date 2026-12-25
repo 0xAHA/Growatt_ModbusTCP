@@ -18,7 +18,7 @@ import time
 import pytest
 
 pymodbus_client = pytest.importorskip("pymodbus.client")
-from pymodbus.framer.rtu import FramerRTU  # noqa: E402
+from pymodbus.framer import FramerRTU  # noqa: E402  (exported here in 3.11 through 3.17)
 
 _gm = importlib.import_module("growatt_under_test.growatt_modbus")
 
