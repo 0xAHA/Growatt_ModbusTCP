@@ -363,6 +363,9 @@
       "bms_cell_temp_max": {
         "name": "Battery Max Cell Temperature"
       },
+      "bms_cell_temp_min": {
+        "name": "Battery Min Cell Temperature"
+      },
       "battery_max_charge_power": {
         "name": "Battery Max Charge Power"
       },

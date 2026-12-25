@@ -1394,7 +1394,7 @@ SENSOR_DEVICE_MAP = {
         # Maximum allowable charge / discharge power (VPP 31210-31213), #507
         'battery_max_charge_power', 'battery_max_discharge_power',
         # BMS cell temperatures, MOD TL3-XH/HU input 3191-3192 (#517)
-        'bms_cell_temp_avg', 'bms_cell_temp_max',
+        'bms_cell_temp_avg', 'bms_cell_temp_max', 'bms_cell_temp_min',
         # Full-charge capacity per cluster (VPP 31219 / 31319), #482
         'battery2_full_charge_capacity',
         # SPF Off-Grid AC charge/discharge energy

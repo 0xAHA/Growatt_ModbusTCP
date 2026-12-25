@@ -746,6 +746,7 @@ class GrowattData:
     # BMS cell temperatures, MOD TL3-XH/HU input 3191-3192 (#517)
     bms_cell_temp_avg: float = 0.0              # °C
     bms_cell_temp_max: float = 0.0              # °C
+    bms_cell_temp_min: float = 0.0              # °C (input 3193, MOD only)
 
     # MOD TL3-XH peak shaving / demand management (holding 3307-3312, #372).
     # Undocumented in any public protocol; mapped from portal round-trips. See mod.py.
@@ -2989,7 +2990,7 @@ class GrowattModbus:
         The WIT 4-15K maps the average alone (#517): its maximum held a stale value. There
         a lone 0 is treated the same way, since nothing else distinguishes a sleeping BMS.
         """
-        fields = tuple(f for f in ('bms_cell_temp_avg', 'bms_cell_temp_max')
+        fields = tuple(f for f in ('bms_cell_temp_avg', 'bms_cell_temp_max', 'bms_cell_temp_min')
                        if self._find_register_by_name(f) is not None)
         if not fields:
             return

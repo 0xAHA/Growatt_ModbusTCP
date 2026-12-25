@@ -272,9 +272,13 @@ MOD_6000_15000TL3_XH = {
         # BMS cell temperatures (V1.39 3191 BmsBatteryAvgTemp, 3192 BmsMaxCellTemp, 0.1 °C).
         # MOD 10KTL3-HU with an APX 2.0 pack (#517), three readings at different operating
         # points: 3191 = 203/191/226 always between 3193 = 181/181/213 and 3192 =
-        # 227/201/237. The doc's labels for 3193-3195 are garbled; 3193 behaves as the
-        # minimum but is not mapped until a reading against the app confirms it. All of
-        # 3189-3195 read 0 with the BMS asleep - see _read_bms_cell_temps().
+        # 227/201/237. The doc's labels for 3193-3195 are garbled. 3193 is the minimum:
+        # no Growatt app shows a minimum cell temperature to check it against, but at five
+        # readings (3-8 Dec) it was below 3191 every time and 3191 equalled
+        # (3192 + 3193) / 2 within 0.15 C - and 3191 is the midpoint of max and min
+        # (WIT, against the BMS's own min/max), so with 3192 the maximum, 3193 is the
+        # minimum. Not mapped on the WIT, where 3193 read 0. All of 3189-3195 read 0 with
+        # the BMS asleep - see _read_bms_cell_temps().
         #
         # This is the battery's own cell temperature, unlike 3176 above (the DC-DC stage)
         # and 31223 (reads 0 on this unit). Signed: the pack can sit in an unheated garage.
@@ -282,6 +286,8 @@ MOD_6000_15000TL3_XH = {
                'desc': 'BmsBatteryAvgTemp - BMS average cell temperature (#517)'},
         3192: {'name': 'bms_cell_temp_max', 'scale': 0.1, 'unit': '°C', 'signed': True,
                'desc': 'BmsMaxCellTemp - BMS maximum cell temperature (#517)'},
+        3193: {'name': 'bms_cell_temp_min', 'scale': 0.1, 'unit': '°C', 'signed': True,
+               'desc': 'BMS minimum cell temperature (labelled BmsBatteryAvgTemp2; #517)'},
 
         # === BACKUP BOX (Growatt SYN backup box, RS485 at regs 3281-3342) ===
         # Confirmed active on MOD 10KTL3-XH-BP via ledermueller scan (Issue #336):

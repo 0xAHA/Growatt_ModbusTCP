@@ -1,10 +1,13 @@
-"""BMS cell temperatures on MOD TL3-XH/HU, input 3191-3192 (#517).
+"""BMS cell temperatures on MOD TL3-XH/HU, input 3191-3193 (#517).
 
 A MOD 10KTL3-HU with an APX 2.0 pack, three readings at different operating points:
 
     3191 (avg)  203  191  226
     3192 (max)  227  201  237
-    3193        181  181  213   <- below the average every time; not mapped yet
+    3193 (min)  181  181  213   <- below the average every time
+
+3193 is mapped as the minimum: no app shows a minimum to compare with, but at five readings
+the average sat at (3192 + 3193) / 2 within 0.15 C, and the average is the max/min midpoint.
 
 With the battery idle at minimum SOC the BMS sleeps and 3189-3195 all read 0. That must
 publish unknown, not 0 °C.
@@ -20,7 +23,7 @@ _const = importlib.import_module("growatt_under_test.const")
 _dp = importlib.import_module("growatt_under_test.device_profiles")
 
 MAP = "MOD_6000_15000TL3_XH"
-FIELDS = ("bms_cell_temp_avg", "bms_cell_temp_max")
+FIELDS = ("bms_cell_temp_avg", "bms_cell_temp_max", "bms_cell_temp_min")
 
 
 def _poll(inputs: dict, dead: range | None = None):
@@ -44,6 +47,7 @@ def test_the_three_readings_decode(avg, mx):
     data = _poll({3000: 1, 3191: avg, 3192: mx, 3193: 181})
     assert data.bms_cell_temp_avg == pytest.approx(avg / 10)
     assert data.bms_cell_temp_max == pytest.approx(mx / 10)
+    assert data.bms_cell_temp_min == pytest.approx(18.1)
     assert not set(FIELDS) & data.unread_fields
 
 
@@ -67,7 +71,7 @@ def test_one_zero_is_a_reading_not_sleep():
 
 
 def test_a_block_that_did_not_read_is_unknown():
-    data = _poll({3000: 1, 3191: 203, 3192: 227}, dead=range(3191, 3193))
+    data = _poll({3000: 1, 3191: 203, 3192: 227, 3193: 181}, dead=range(3191, 3194))
     assert set(FIELDS) <= data.unread_fields
 
 
@@ -83,7 +87,7 @@ def test_the_mod_xh_map_profiles_offer_them(profile):
 
 def test_no_profile_on_another_map_offers_them():
     """Except the WIT 4-15K, which reads the average alone (test_wit_bms_cell_temp_avg)."""
-    allowed = {"wit_4000_15000tl3": {"bms_cell_temp_avg"}}
+    allowed = {"wit_4000_15000tl3": {"bms_cell_temp_avg"}}  # never the min: 3193 read 0 there
     for key, profile in _dp.INVERTER_PROFILES.items():
         if key in OFFERING:
             continue
@@ -160,3 +164,31 @@ def test_no_profile_without_3177_offers_dcdc_temperature_b():
 
 def test_dcdc_temperature_b_lands_on_the_inverter_device():
     assert _const.get_device_type_for_sensor("dcdc_temp_b") == _const.DEVICE_TYPE_INVERTER
+
+
+# The five #517 readings, 3-8 Dec: 3191 is the midpoint of 3192 and 3193.
+@pytest.mark.parametrize("avg, mx, mn", [
+    (203, 227, 181), (191, 201, 181), (226, 237, 213), (237, 251, 220), (212, 224, 197),
+])
+def test_the_minimum_decodes_below_the_average(avg, mx, mn):
+    data = _poll({3000: 1, 3191: avg, 3192: mx, 3193: mn})
+    assert data.bms_cell_temp_min == pytest.approx(mn / 10)
+    assert data.bms_cell_temp_min < data.bms_cell_temp_avg < data.bms_cell_temp_max
+    assert abs((data.bms_cell_temp_max + data.bms_cell_temp_min) / 2 - data.bms_cell_temp_avg) <= 0.15 + 1e-9
+
+
+def test_a_cold_minimum_reads_negative():
+    data = _poll({3000: 1, 3191: 10, 3192: 45, 3193: 0x10000 - 25})
+    assert data.bms_cell_temp_min == pytest.approx(-2.5)
+
+
+def test_a_minimum_of_zero_with_the_bms_awake_is_a_reading():
+    """An unheated garage: the coldest cell at exactly 0.0 C is real, not sleep."""
+    data = _poll({3000: 1, 3191: 20, 3192: 40, 3193: 0})
+    assert data.bms_cell_temp_min == 0
+    assert "bms_cell_temp_min" not in data.unread_fields
+
+
+def test_the_minimum_is_unknown_while_the_bms_sleeps():
+    data = _poll({3000: 1})
+    assert "bms_cell_temp_min" in data.unread_fields

@@ -1019,6 +1019,16 @@ SENSOR_DEFINITIONS = {
         "unit": UnitOfTemperature.CELSIUS,
         "attr": "bms_cell_temp_max",
     },
+    # Input 3193 (#517), MOD TL3-XH/HU only: below the average at every reading, with the
+    # average at the midpoint of 3192 and 3193.
+    "bms_cell_temp_min": {
+        "name": "Battery Min Cell Temperature",
+        "icon": "mdi:thermometer-low",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": UnitOfTemperature.CELSIUS,
+        "attr": "bms_cell_temp_min",
+    },
     # Maximum allowable battery power, VPP 31210-31213 (#507). A live limit reported by the
     # inverter, which moves with the battery's state; not the power actually flowing.
     "battery_max_charge_power": {

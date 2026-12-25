@@ -430,11 +430,11 @@ BATTERY_LIMIT_SENSORS: Set[str] = {
     "battery_max_discharge_power",
 }
 
-# BMS average and maximum cell temperature, input 3191-3192 (#517). Read on a MOD 10KTL3-HU
-# with an APX pack at three operating points. Offered on the profiles that use the
+# BMS average, maximum and minimum cell temperature, input 3191-3193 (#517). Read on a MOD
+# 10KTL3-HU with an APX pack at several operating points. Offered on the profiles that use the
 # MOD_6000_15000TL3_XH map (DTC 5401 lands on it); the MID 11-30KTL3-XH profile must keep
 # the same sensor set as MOD (test_profile_recheck_equivalence), though no MID has read them.
-BMS_CELL_TEMP_SENSORS: Set[str] = {"bms_cell_temp_avg", "bms_cell_temp_max"}
+BMS_CELL_TEMP_SENSORS: Set[str] = {"bms_cell_temp_avg", "bms_cell_temp_max", "bms_cell_temp_min"}
 
 # The WIT 4-15K reads the average alone, input 3191 (#517): on a WIT 15K-HU it tracked the
 # midpoint of the BMS min and max cell temperature at three readings, while 3192 held a
