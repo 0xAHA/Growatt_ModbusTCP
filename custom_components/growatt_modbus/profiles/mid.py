@@ -1,5 +1,5 @@
 from .vpp_v201 import (
-    VPP_V201_STATUS, VPP_V201_PV2_INPUT, VPP_V201_PV3_AND_TOTAL,
+    VPP_V201_STATUS,
     VPP_V201_HOLDING_1P,
 )
 
@@ -72,6 +72,22 @@ MID_15000_25000TL3_X = {
         55: {'name': 'energy_total_high', 'scale': 1, 'unit': '', 'pair': 56},
         56: {'name': 'energy_total_low', 'scale': 1, 'unit': '', 'pair': 55, 'combined_scale': 0.1, 'combined_unit': 'kWh'},
 
+        # PV energy per MPPT, input 59-70 (FC04), V1.39 Epv1-3_today / _total, 0.1 kWh.
+        # Read on a MID 15KTL3-XL2 (DTC 5001, #525): the three totals add up exactly to
+        # Epv_total at 91-92. Same layout as MOD-X (#228, #493).
+        59: {'name': 'pv1_energy_today_high', 'scale': 1, 'unit': '', 'pair': 60, 'desc': 'PV1 DC energy today HIGH (Epv1_today)'},
+        60: {'name': 'pv1_energy_today_low', 'scale': 1, 'unit': '', 'pair': 59, 'combined_scale': 0.1, 'combined_unit': 'kWh'},
+        61: {'name': 'pv1_energy_total_high', 'scale': 1, 'unit': '', 'pair': 62, 'desc': 'PV1 DC energy total HIGH (Epv1_total)'},
+        62: {'name': 'pv1_energy_total_low', 'scale': 1, 'unit': '', 'pair': 61, 'combined_scale': 0.1, 'combined_unit': 'kWh'},
+        63: {'name': 'pv2_energy_today_high', 'scale': 1, 'unit': '', 'pair': 64, 'desc': 'PV2 DC energy today HIGH (Epv2_today)'},
+        64: {'name': 'pv2_energy_today_low', 'scale': 1, 'unit': '', 'pair': 63, 'combined_scale': 0.1, 'combined_unit': 'kWh'},
+        65: {'name': 'pv2_energy_total_high', 'scale': 1, 'unit': '', 'pair': 66, 'desc': 'PV2 DC energy total HIGH (Epv2_total)'},
+        66: {'name': 'pv2_energy_total_low', 'scale': 1, 'unit': '', 'pair': 65, 'combined_scale': 0.1, 'combined_unit': 'kWh'},
+        67: {'name': 'pv3_energy_today_high', 'scale': 1, 'unit': '', 'pair': 68, 'desc': 'PV3 DC energy today HIGH (Epv3_today)'},
+        68: {'name': 'pv3_energy_today_low', 'scale': 1, 'unit': '', 'pair': 67, 'combined_scale': 0.1, 'combined_unit': 'kWh'},
+        69: {'name': 'pv3_energy_total_high', 'scale': 1, 'unit': '', 'pair': 70, 'desc': 'PV3 DC energy total HIGH (Epv3_total)'},
+        70: {'name': 'pv3_energy_total_low', 'scale': 1, 'unit': '', 'pair': 69, 'combined_scale': 0.1, 'combined_unit': 'kWh'},
+
         # Power flow — confirmed responding in issue #240 scan
         3041: {'name': 'power_to_user_high', 'scale': 1, 'unit': '', 'pair': 3042, 'desc': 'Grid import power (HIGH word)'},
         3042: {'name': 'power_to_user_low', 'scale': 1, 'unit': '', 'pair': 3041, 'combined_scale': 0.1, 'combined_unit': 'W', 'desc': 'Grid import power (LOW word)'},
@@ -132,13 +148,23 @@ MID_15000_25000TL3_X_V201 = {
         # Status — VPP_V201_STATUS (31000–31004)
         **VPP_V201_STATUS,
 
-        # PV strings 1 and 2 — VPP_V201_PV2_INPUT (31010–31017)
-        **VPP_V201_PV2_INPUT,
+        # PV inputs (VPP 31010-31015) — voltage and current only, one pair per input, as
+        # protocol-vpp.md defines them. Not the shared VPP_V201_PV2_INPUT /
+        # VPP_V201_PV3_AND_TOTAL blocks, which put a 32-bit power after each input: on a
+        # MID 15KTL3-XL2 (#525) 31012/31013 read PV2 voltage/current and 31016-31025 read
+        # 0. The native registers 3-14 are found first, so these are fallbacks only.
+        31010: {'name': 'pv1_voltage_vpp', 'scale': 0.1, 'unit': 'V', 'maps_to': 'pv1_voltage'},
+        31011: {'name': 'pv1_current_vpp', 'scale': 0.1, 'unit': 'A', 'maps_to': 'pv1_current'},
+        31012: {'name': 'pv2_voltage_vpp', 'scale': 0.1, 'unit': 'V', 'maps_to': 'pv2_voltage'},
+        31013: {'name': 'pv2_current_vpp', 'scale': 0.1, 'unit': 'A', 'maps_to': 'pv2_current'},
+        31014: {'name': 'pv3_voltage_vpp', 'scale': 0.1, 'unit': 'V', 'maps_to': 'pv3_voltage'},
+        31015: {'name': 'pv3_current_vpp', 'scale': 0.1, 'unit': 'A', 'maps_to': 'pv3_current'},
 
-        # PV string 3 + total PV power — VPP_V201_PV3_AND_TOTAL (31018–31023)
-        # MID supports 3 PV strings. This block provides pv3_voltage/current/power
-        # at 31018–31021 and total PV power at 31022–31023.
-        **VPP_V201_PV3_AND_TOTAL,
+        # PV input power (VPP 31058-31059, INT32, 0.1 W). Tracked input 1-2 within ~2.5%
+        # on #525. Named apart so it is never picked over the native total.
+        31058: {'name': 'pv_input_power_vpp_high', 'scale': 1, 'unit': '', 'pair': 31059},
+        31059: {'name': 'pv_input_power_vpp_low', 'scale': 1, 'unit': '', 'pair': 31058,
+                'combined_scale': 0.1, 'combined_unit': 'W'},
 
         # === VPP 2.01 GRID POWER REGISTERS (31100-31113) ===
         # Per VPP 2.01/2.03 protocol spec (confirmed against issue #245/#242 scan data):
@@ -213,7 +239,8 @@ MID_15000_25000TL3_X_V201 = {
                 'desc': 'Meter power LOW (VPP 2.03 item 55) — combined_scale negated to flip to export-positive'},
 
         # === VPP 2.01 GRID ENERGY COUNTERS (31118-31125) — spec items 60-63 ===
-        # NOTE: registers 31114-31117 (spec items 56-59) are unknown/not mapped.
+        # NOTE: 31114 is inverter temperature per the protocol (matched input 93 on #525);
+        # 31115-31117 are reserved. Not mapped: input 93 already provides it.
         # NOTE: 31119=94 in #240 scan = 9.4 kWh energy_to_user_today (was mis-labelled as 9.4W load power).
         # These are VPP fallbacks — 3000-range (3067-3074) takes priority per coordinator ordering.
 

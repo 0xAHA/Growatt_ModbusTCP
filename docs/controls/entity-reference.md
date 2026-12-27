@@ -132,6 +132,11 @@ disabled by default. The PV1/PV2 lifetime totals have been checked against a MOD
 production figures ([#493](https://github.com/0xAHA/Growatt_ModbusTCP/pull/493)); the daily
 counters and PV3 follow the protocol document.
 
+**MID TL3-X (grid-tied)** has the same per-string counters, PV1-PV3 Energy Today and Energy
+Total from input registers 59-70, disabled by default. On a MID 15KTL3-XL2 the three totals
+added up exactly to the inverter's PV Energy Total at 91/92
+([#525](https://github.com/0xAHA/Growatt_ModbusTCP/issues/525)).
+
 ### Energy sensors worth distinguishing
 
 Three lifetime counters look similar and mean different things:

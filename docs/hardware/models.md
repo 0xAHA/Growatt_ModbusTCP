@@ -49,7 +49,7 @@ When you add the integration, it attempts to identify your inverter automaticall
 
 | Model | Range | PV Strings | Battery | VPP Support | Auto-detect | Tested | Notes |
 |-------|-------|-----------|---------|-------------|-------------|--------|-------|
-| **MID 15000-25000TL3-X** | 15–25 kW | 2 | No | VPP + Legacy | Model name | ⚠️ | Grid-tied |
+| **MID 15000-25000TL3-X** | 15–25 kW | 3 | No | VPP + Legacy | Model name | ⚠️ | Grid-tied |
 | **MOD 6000-15000TL3-X** | 6–15 kW | 3 | No | VPP + Legacy | DTC 5400 | ⚠️ | Grid-tied; grid flow sensors require Growatt smart meter (GOSS-W / SPM-S) |
 | **MOD 6000-15000TL3-XH** | 6–15 kW | 3 | Yes | VPP + Legacy | DTC 5400 | ✅ | Battery monitoring only (control pending) |
 | **MOD 3-15KTL3-HU** | 3–15 kW | 3 | Yes | VPP + Legacy | DTC 5401 | ✅ | Uses the MOD TL3-XH profile ([#228](https://github.com/0xAHA/Growatt_ModbusTCP/issues/228)). Leave "I have an Off-Grid (SPF) inverter" unticked during setup |
@@ -266,7 +266,7 @@ If auto-detection fails (or you want to override), choose based on:
 
 | Select this | PV Strings | Battery | Power | When |
 |-------------|-----------|---------|-------|------|
-| MID 15000-25000TL3-X | 2 | No | 15–25 kW | Grid-tied only |
+| MID 15000-25000TL3-X | 3 | No | 15–25 kW | Grid-tied only |
 | MOD 6000-15000TL3-X | 3 | No | 6–15 kW | Grid-tied only; grid flow sensors require smart meter |
 | MOD 6000-15000TL3-XH | 3 | Yes | 6–15 kW | Hybrid with battery, including the MOD 3-15KTL3-HU |
 | SPA-TL3 (AC Storage, 3-Phase) 4-10kW | None | Yes | 4–10 kW | AC-coupled battery storage only (no PV inputs) |

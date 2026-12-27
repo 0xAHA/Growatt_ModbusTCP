@@ -62,6 +62,12 @@ PV_MPPT_TOTAL_SENSORS: Set[str] = {
     "pv1_energy_total", "pv2_energy_total",  # disabled-by-default; condition-gated on non-zero data
 }
 
+# Per-MPPT daily and lifetime energy for three inputs, input 59-70 (MID, #525)
+PV_MPPT_ENERGY_3_SENSORS: Set[str] = {
+    "pv1_energy_today", "pv2_energy_today", "pv3_energy_today",
+    "pv1_energy_total", "pv2_energy_total", "pv3_energy_total",
+}
+
 ENERGY_BREAKDOWN_SENSORS: Set[str] = {
     "grid_energy_today", "grid_energy_total",
     "energy_to_grid_today", "energy_to_grid_total",
@@ -767,6 +773,8 @@ INVERTER_PROFILES = {
             THREE_PHASE_SENSORS |
             ENERGY_SENSORS |
             GRID_SENSORS |
+            # Per-MPPT energy, input 59-70 (#525)
+            PV_MPPT_ENERGY_3_SENSORS |
             TEMPERATURE_SENSORS |
             STATUS_SENSORS
         ),
@@ -788,6 +796,8 @@ INVERTER_PROFILES = {
             THREE_PHASE_SENSORS |
             ENERGY_SENSORS |
             GRID_SENSORS |
+            # Per-MPPT energy, input 59-70 (#525)
+            PV_MPPT_ENERGY_3_SENSORS |
             BATTERY_SENSORS |
             TEMPERATURE_SENSORS |
             STATUS_SENSORS
