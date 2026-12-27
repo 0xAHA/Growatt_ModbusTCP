@@ -67,6 +67,39 @@ except ImportError:  # pragma: no cover - pymodbus always provides this
 # Configure logging
 logger = logging.getLogger(__name__)
 
+# --- Device ID keyword (#533) ---------------------------------------------------------
+#
+# pymodbus has renamed the device ID keyword twice: `unit`, then `slave`, then `device_id`
+# (3.10). An old name raises TypeError on a newer version. Every call used to end with a
+# last attempt that passed no ID at all, which pymodbus then sent to its default, device
+# 1: holding reads and block writes skipped `device_id`, so on Home Assistant's pymodbus
+# 3.13 an inverter at any other ID was never asked, and on a gateway with inverters at
+# IDs 1 and 2 a write meant for 2 reached 1. A call without the ID is never made now.
+# If no spelling is accepted the call fails, which is visible, rather than going to
+# another device, which is not.
+_DEVICE_ID_KEYWORDS = ("device_id", "slave", "unit")
+_device_id_keyword_warned = False
+
+
+def _call_with_device_id(method, device_id, **kwargs):
+    """Call a pymodbus request method with the device ID under whichever name it takes."""
+    global _device_id_keyword_warned
+    last_error = None
+    for keyword in _DEVICE_ID_KEYWORDS:
+        try:
+            return method(**kwargs, **{keyword: device_id})
+        except TypeError as exc:
+            last_error = exc
+    if not _device_id_keyword_warned:
+        _device_id_keyword_warned = True
+        logger.error(
+            "pymodbus %s accepts none of %s for the device ID (%s). Not sending it without "
+            "an ID, because it would go to device 1 instead of device %s.",
+            getattr(method, "__name__", method), ", ".join(_DEVICE_ID_KEYWORDS),
+            last_error, device_id,
+        )
+    raise TypeError(f"no accepted device ID keyword: {last_error}")
+
 # --- Bounded wait for a serial reply (#529) --------------------------------------------
 #
 # pymodbus waits for a reply in a loop (sync_get_response) that ends only when a valid
@@ -1501,16 +1534,8 @@ class SharedModbusConnection:
         #   here would be a permanent tax rather than a recovery.
         for attempt in (0, 1):
             try:
-                try:
-                    resp = self._client.read_input_registers(address=start, count=count, device_id=slave_id)
-                except TypeError:
-                    try:
-                        resp = self._client.read_input_registers(address=start, count=count, slave=slave_id)
-                    except TypeError:
-                        try:
-                            resp = self._client.read_input_registers(address=start, count=count, unit=slave_id)
-                        except TypeError:
-                            resp = self._client.read_input_registers(start, count)
+                resp = _call_with_device_id(
+                    self._client.read_input_registers, slave_id, address=start, count=count)
             except Exception as exc:
                 self.last_error_kind = ERROR_KIND_LINK
                 if attempt == 0 and self._begin_recovery():
@@ -1550,16 +1575,8 @@ class SharedModbusConnection:
         # Same transport-vs-protocol distinction as read_input_registers() above.
         for attempt in (0, 1):
             try:
-                try:
-                    resp = self._client.read_holding_registers(address=start, count=count, device_id=slave_id)
-                except TypeError:
-                    try:
-                        resp = self._client.read_holding_registers(address=start, count=count, slave=slave_id)
-                    except TypeError:
-                        try:
-                            resp = self._client.read_holding_registers(address=start, count=count, unit=slave_id)
-                        except TypeError:
-                            resp = self._client.read_holding_registers(address=start, count=count)
+                resp = _call_with_device_id(
+                    self._client.read_holding_registers, slave_id, address=start, count=count)
             except Exception as exc:
                 self.last_error_kind = ERROR_KIND_LINK
                 if attempt == 0 and self._begin_recovery():
@@ -1617,16 +1634,8 @@ class SharedModbusConnection:
             value = value & 0xFFFF
         for attempt in (0, 1):
             try:
-                try:
-                    result = self._client.write_register(address=register, value=value, unit=slave_id)
-                except TypeError:
-                    try:
-                        result = self._client.write_register(address=register, value=value, slave=slave_id)
-                    except TypeError:
-                        try:
-                            result = self._client.write_register(address=register, value=value, device_id=slave_id)
-                        except TypeError:
-                            result = self._client.write_register(register, value)
+                result = _call_with_device_id(
+                    self._client.write_register, slave_id, address=register, value=value)
             except Exception as exc:
                 if attempt == 0 and self._begin_recovery():
                     logger.debug(
@@ -1659,16 +1668,8 @@ class SharedModbusConnection:
             return False
         for attempt in (0, 1):
             try:
-                try:
-                    result = self._client.write_registers(address=register, values=values, device_id=slave_id)
-                except TypeError:
-                    try:
-                        result = self._client.write_registers(address=register, values=values, slave=slave_id)
-                    except TypeError:
-                        try:
-                            result = self._client.write_registers(address=register, values=values, unit=slave_id)
-                        except TypeError:
-                            result = self._client.write_registers(register, values)
+                result = _call_with_device_id(
+                    self._client.write_registers, slave_id, address=register, values=values)
             except Exception as exc:
                 if attempt == 0 and self._begin_recovery():
                     logger.debug(
@@ -2358,36 +2359,9 @@ class GrowattModbus:
             return registers
 
         try:
-            # Try keyword arguments with different parameter names for pymodbus versions
-            try:
-                # Newer pymodbus uses device_id
-                response = self.client.read_input_registers(
-                    address=start_address,
-                    count=count,
-                    device_id=self.slave_id
-                )
-            except TypeError:
-                # Try with 'slave' parameter
-                try:
-                    response = self.client.read_input_registers(
-                        address=start_address, 
-                        count=count, 
-                        slave=self.slave_id
-                    )
-                except TypeError:
-                    # Try with 'unit' parameter (pymodbus 2.5.x)
-                    try:
-                        response = self.client.read_input_registers(
-                            start_address, 
-                            count, 
-                            unit=self.slave_id
-                        )
-                    except TypeError:
-                        # Simplest - just address and count
-                        response = self.client.read_input_registers(
-                            start_address, 
-                            count
-                        )
+            response = _call_with_device_id(
+                self.client.read_input_registers, self.slave_id,
+                address=start_address, count=count)
             
             # Handle different pymodbus versions for error checking
             if hasattr(response, 'isError'):
@@ -2480,16 +2454,9 @@ class GrowattModbus:
             return registers
 
         try:
-            try:
-                response = self.client.read_holding_registers(address=start_address, count=count, device_id=self.slave_id)
-            except TypeError:
-                try:
-                    response = self.client.read_holding_registers(address=start_address, count=count, slave=self.slave_id)
-                except TypeError:
-                    try:
-                        response = self.client.read_holding_registers(address=start_address, count=count, unit=self.slave_id)
-                    except TypeError:
-                        response = self.client.read_holding_registers(address=start_address, count=count)
+            response = _call_with_device_id(
+                self.client.read_holding_registers, self.slave_id,
+                address=start_address, count=count)
             if hasattr(response, "isError") and callable(response.isError) and response.isError():
                 # Same classification as the input path (#515): an exception code means
                 # the inverter answered.
@@ -4855,22 +4822,8 @@ class GrowattModbus:
                 value = value & 0xFFFF
             logger.debug(f"[WRITE] Sending write_register({register}, {value}) to inverter")
 
-            # Try different keyword arguments for pymodbus version compatibility
-            result = None
-            try:
-                # Preferred for ModbusTcpClient / recent pymodbus
-                result = self.client.write_register(address=register, value=value, unit=self.slave_id)
-            except TypeError:
-                try:
-                    # Some versions use 'slave'
-                    result = self.client.write_register(address=register, value=value, slave=self.slave_id)
-                except TypeError:
-                    try:
-                        # Older/newer variants may accept 'device_id'
-                        result = self.client.write_register(address=register, value=value, device_id=self.slave_id)
-                    except TypeError:
-                        # Fallback: positional args only
-                        result = self.client.write_register(register, value)
+            result = _call_with_device_id(
+                self.client.write_register, self.slave_id, address=register, value=value)
 
             # Handle different pymodbus error APIs
             if result is None:
@@ -5081,17 +5034,8 @@ class GrowattModbus:
             # ---- Perform actual write (function 0x10) -----------------------------
             logger.debug(f"[WRITE_MULTI] Sending write_registers({register}, {values}) to inverter")
 
-            result = None
-            try:
-                result = self.client.write_registers(address=register, values=values, unit=self.slave_id)
-            except TypeError:
-                try:
-                    result = self.client.write_registers(address=register, values=values, slave=self.slave_id)
-                except TypeError:
-                    try:
-                        result = self.client.write_registers(address=register, values=values, device_id=self.slave_id)
-                    except TypeError:
-                        result = self.client.write_registers(register, values)
+            result = _call_with_device_id(
+                self.client.write_registers, self.slave_id, address=register, values=values)
 
             # Handle different pymodbus error APIs
             if result is None:
