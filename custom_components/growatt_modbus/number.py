@@ -15,6 +15,7 @@ from .const import (
     DOMAIN,
     WRITABLE_REGISTERS,
     CONF_REGISTER_MAP,
+    control_config_for_profile,
     control_is_blocked,
     get_device_type_for_control,
     is_read_only_register,
@@ -22,7 +23,7 @@ from .const import (
 )
 from .coordinator import GrowattModbusCoordinator
 from .entity import GrowattEntity
-from .growatt_modbus import ModbusWriteError, RATE_LIMITED_MESSAGE
+from .growatt_modbus import ModbusWriteError, RATE_LIMITED_MESSAGE, read_back_note
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -148,7 +149,10 @@ async def async_setup_entry(
                 continue
 
         entities.append(
-            GrowattGenericNumber(coordinator, config_entry, control_name, control_config)
+            GrowattGenericNumber(
+                coordinator, config_entry, control_name,
+                control_config_for_profile(control_config, register_map_name),
+            )
         )
         _LOGGER.info("%s control enabled (register %d found)", control_name, register_num)
 
@@ -302,6 +306,7 @@ class GrowattGenericNumber(GrowattEntity, NumberEntity):
             'ac_to_bat_volt': 'mdi:battery-charging',
             'bat_low_cutoff': 'mdi:battery-off-outline',
             'vpp_export_limit_power_rate': 'mdi:transmission-tower-export',
+            'static_active_power_limit': 'mdi:speedometer',
             'load_first_battery_minimum_soc': 'mdi:battery-sync',
         }
         return icon_map.get(control_name, 'mdi:tune')
@@ -548,17 +553,35 @@ class GrowattGenericNumber(GrowattEntity, NumberEntity):
 
         Declared per control as `stored_if_holding_reads: (register, value)` (#501). Any
         other reading - 0, or 65535 where the switch is not implemented - means not stored.
-        An unreadable switch keeps the normal path: nothing is known, and the normal path
-        is the one every model ran on before.
+        An unreadable switch falls back to the last reading this session, then to the
+        normal path: nothing is known, and the normal path is the one every model ran on
+        before.
+
+        Not read at all while the inverter is still waking (#515). A MOD TL3-X answered
+        its polls at dawn but timed out this read and the no-op check after it, 12 s
+        each, and the caller gave up before the write was sent.
         """
         gate = self._control_config.get('stored_if_holding_reads')
         if not gate:
             return True
         gate_register, stored_value = gate
-        regs = await self.hass.async_add_executor_job(
-            self.coordinator.modbus_client.read_holding_registers, gate_register, 1
-        )
-        if regs is None or len(regs) < 1:
+        client = self.coordinator.modbus_client
+        readings = _gate_readings(client)
+        if _inverter_waking(client):
+            regs = None
+            _LOGGER.debug("%s: inverter still waking - not reading holding %d before the "
+                          "write", self._control_name, gate_register)
+        else:
+            regs = await self.hass.async_add_executor_job(
+                client.read_holding_registers, gate_register, 1
+            )
+        if regs is not None and len(regs) >= 1:
+            readings[gate_register] = int(regs[0])
+        elif gate_register in readings:
+            regs = [readings[gate_register]]
+            _LOGGER.debug("%s: holding %d not read - using its last reading, %d",
+                          self._control_name, gate_register, regs[0])
+        else:
             _LOGGER.debug(
                 "%s: holding %d unreadable - treating the write as stored",
                 self._control_name, gate_register,
@@ -631,8 +654,13 @@ class GrowattGenericNumber(GrowattEntity, NumberEntity):
         # keeps reading its initial value whatever rate is in force, so "already reads 100"
         # means nothing - on a throttled MOD it skipped the write of 100 that would have
         # lifted the throttle. The EEPROM argument goes with it: the write is not stored.
+        #
+        # Nor while the inverter is still waking (#515): the read times out and the write
+        # goes ahead anyway, 12 s later.
         stored = await self._write_is_stored()
-        if stored and not self._control_config.get('not_stored'):
+        if _inverter_waking(self.coordinator.modbus_client):
+            pass
+        elif stored and not self._control_config.get('not_stored'):
             current_raw = await self.hass.async_add_executor_job(
                 self.coordinator.modbus_client.read_holding_registers, register, 1
             )
@@ -691,7 +719,8 @@ class GrowattGenericNumber(GrowattEntity, NumberEntity):
         elif write_ok:
             self._unstored_write = None
             if verified:
-                _LOGGER.info("Set %s to %.1f (raw=%d, verified)", self._control_name, value, raw_value)
+                _LOGGER.info("Set %s to %.1f (raw=%d, %s)", self._control_name, value, raw_value,
+                             read_back_note(self.coordinator.modbus_client))
             else:
                 # Two quite different causes, and the message used to name only the
                 # first. A MIN TL-XH accepts high SOC limits and silently discards low
@@ -781,7 +810,8 @@ class GrowattExportLimitPowerNumber(GrowattEntity, NumberEntity):
 
         if write_ok:
             if verified:
-                _LOGGER.info("Set export_limit_power to %.1f%% (raw=%d, verified)", value, raw_value)
+                _LOGGER.info("Set export_limit_power to %.1f%% (raw=%d, %s)", value, raw_value,
+                             read_back_note(self.coordinator.modbus_client))
             else:
                 _LOGGER.warning("export_limit_power: write succeeded but value reverted (possible cloud override)")
             self.coordinator.track_write(register, raw_value, 'export_limit_power')
@@ -857,7 +887,8 @@ class GrowattActivePowerRateNumber(GrowattEntity, NumberEntity):
 
         if write_ok:
             if verified:
-                _LOGGER.info("Set active_power_rate to %d%% (verified)", raw_value)
+                _LOGGER.info("Set active_power_rate to %d%% (%s)", raw_value,
+                             read_back_note(self.coordinator.modbus_client))
             else:
                 _LOGGER.warning("active_power_rate: write succeeded but value reverted (possible cloud override)")
             self.coordinator.track_write(register, raw_value, 'active_power_rate')
@@ -1009,6 +1040,28 @@ class GrowattWitActivePowerRateNumber(GrowattEntity, NumberEntity):
 # WIT VPP-specific Number Entities (30xxx registers)
 # =============================================================================
 
+def _inverter_waking(client) -> bool:
+    """True while the coordinator reports the inverter is still waking up (#515).
+
+    Set on the client from a failed poll until a poll gets through with no silent block.
+    A read then is likely to wait out the full timeout, so the optional reads before a
+    write are skipped. The write and its read-back are not.
+    """
+    return getattr(client, '_poll_recovering', False) is True
+
+
+def _gate_readings(client) -> dict:
+    """Last reading of each write-storage switch (holding 2 on MOD, #501), per client."""
+    readings = getattr(client, '_gate_readings', None)
+    if not isinstance(readings, dict):
+        readings = {}
+        try:
+            client._gate_readings = readings
+        except AttributeError:
+            pass
+    return readings
+
+
 async def _inverter_already_holds(hass, client, register: int, raw_value: int, name: str) -> bool:
     """True when a FRESH read of holding `register` already equals `raw_value`.
 
@@ -1019,6 +1072,9 @@ async def _inverter_already_holds(hass, client, register: int, raw_value: int, n
     than a redundant one. Not for registers the protocol marks "not stored", where the
     write itself can be the command.
     """
+    if _inverter_waking(client):
+        # It would time out, and the write goes ahead either way (#515).
+        return False
     current_raw = await hass.async_add_executor_job(client.read_holding_registers, register, 1)
     if current_raw is not None and len(current_raw) >= 1:
         if int(current_raw[0]) == (raw_value & 0xFFFF):

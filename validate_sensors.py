@@ -141,8 +141,9 @@ def extract_sensor_groups() -> Dict[str, Set[str]]:
     sensor_groups = {}
 
     # Find all sensor group definitions (e.g., BATTERY_SENSORS: Set[str] = { ... })
-    # Pattern: GROUP_NAME: Set[str] = { ... }
-    pattern = r'([A-Z_]+_SENSORS):\s*Set\[str\]\s*=\s*\{([^}]+)\}'
+    # Pattern: GROUP_NAME: Set[str] = { ... }. Singular names too (DCDC_TEMP_SENSOR,
+    # AC_POWER_TOTAL_SENSOR): one-sensor opt-in groups were otherwise invisible here.
+    pattern = r'([A-Z0-9_]+_SENSORS?):\s*Set\[str\]\s*=\s*\{([^}]+)\}'
     matches = re.findall(pattern, content, re.MULTILINE | re.DOTALL)
 
     for group_name, sensors_block in matches:

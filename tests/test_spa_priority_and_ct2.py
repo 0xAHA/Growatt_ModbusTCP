@@ -2,8 +2,10 @@
 
 Priority mode: V1.39 lists holding 1044 as R. A SPA3000TL-BL read 0 / 1 / 0 as Load
 First / Battery First / Load First were set in Shine, so the SPA profile marks it RW and
-gets a disabled-by-default select. The same unit later accepted FC06 writes of 1 and 0,
-read back independently; one earlier write of 1 did not persist. Every other profile
+gets a select. The same unit later accepted FC06 writes of 1 and 0, read back
+independently; one earlier write of 1 did not persist. Battery First written from the select
+inside an enabled window then made the battery charge (2026-12-06), so the select is enabled
+by default from v2.0.9-b3. Every other profile
 keeps 1044 read-only. 1044 is a stored setting, so the select reads it first and does not
 send a value it already holds (#504: Growatt support's guidance is 5-10 writes a day).
 
@@ -60,8 +62,8 @@ def test_other_1044_profiles_keep_it_read_only():
         assert _const.is_read_only_register(REGISTER_MAPS[name]["holding_registers"][1044]), name
 
 
-def test_select_is_disabled_by_default_and_skips_unchanged():
-    assert CONFIG["disabled_by_default"] is True
+def test_select_is_enabled_by_default_and_skips_unchanged():
+    assert not CONFIG.get("disabled_by_default")
     assert CONFIG["skip_unchanged"] is True
     assert CONFIG["options"] == {0: "Load First", 1: "Battery First", 2: "Grid First"}
 
@@ -93,7 +95,9 @@ def _select_option():
                 if isinstance(n, ast.AsyncFunctionDef) and n.name == "async_select_option")
     ns = {"_LOGGER": logging.getLogger("test"), "HomeAssistantError": _HomeAssistantError,
           "ModbusWriteError": _ModbusWriteError, "RATE_LIMITED_MESSAGE": "{name}",
-          "asyncio": asyncio}
+          "asyncio": asyncio,
+          "read_back_note": importlib.import_module(
+              "growatt_under_test.growatt_modbus").read_back_note}
     exec(compile(ast.Module(body=[func], type_ignores=[]), "select.py", "exec"), ns)
     return ns["async_select_option"]
 
@@ -102,8 +106,9 @@ SELECT_OPTION = _select_option()
 
 
 class _Client:
-    def __init__(self, reads_1044):
+    def __init__(self, reads_1044, register=1044):
         self.reads_1044 = reads_1044
+        self.register = register
         self.writes: list = []
         self.register_map = {"name": "SPA 3000-6000TL-BL"}
 
@@ -111,7 +116,7 @@ class _Client:
         return None                      # SPA: no input register of that name
 
     def read_holding_registers(self, register, count):
-        assert register == 1044
+        assert register == self.register
         return None if self.reads_1044 is None else [self.reads_1044]
 
     def write_register_verified(self, register, value):
@@ -124,15 +129,16 @@ class _Hass:
         return fn(*args)
 
 
-def _entity(reads_1044):
-    client = _Client(reads_1044)
+def _entity(reads_1044, name="priority_mode"):
+    config = _const.WRITABLE_REGISTERS[name]
+    client = _Client(reads_1044, config["register"])
 
     async def refresh():
         return None
 
     coordinator = types.SimpleNamespace(modbus_client=client, async_request_refresh=refresh,
                                         track_write=lambda *a: None)
-    entity = types.SimpleNamespace(_control_config=CONFIG, _control_name="priority_mode",
+    entity = types.SimpleNamespace(_control_config=config, _control_name=name,
                                    coordinator=coordinator, hass=_Hass())
     return entity, client
 
@@ -167,6 +173,35 @@ def test_controls_without_the_flag_are_not_read_first():
 
 
 # ---------------------------------------------------------------------------
+# Period enables and AC Charge Enable: stored selects, read first too (#510)
+# ---------------------------------------------------------------------------
+
+STORED_ENABLES = sorted(
+    n for n in _const.WRITABLE_REGISTERS
+    if n == "ac_charge_enable" or (n.endswith("_enable") and "time_period_" in n)
+)
+
+
+def test_every_period_enable_is_covered():
+    """3 SPH slots + Battery First 4-6 + Grid First 4-9, and AC Charge Enable."""
+    assert len(STORED_ENABLES) == 13, STORED_ENABLES
+
+
+@pytest.mark.parametrize("name", STORED_ENABLES)
+def test_an_unchanged_enable_is_not_written(name):
+    entity, client = _entity(reads_1044=1, name=name)
+    asyncio.run(SELECT_OPTION(entity, "Enabled"))
+    assert client.writes == []
+
+
+@pytest.mark.parametrize("name", STORED_ENABLES)
+def test_a_changed_enable_is_written(name):
+    entity, client = _entity(reads_1044=0, name=name)
+    asyncio.run(SELECT_OPTION(entity, "Enabled"))
+    assert client.writes == [(_const.WRITABLE_REGISTERS[name]["register"], 1)]
+
+
+# ---------------------------------------------------------------------------
 # CT2 power
 # ---------------------------------------------------------------------------
 
@@ -195,3 +230,26 @@ def test_ct2_sensor_is_in_the_spa_sensor_set_only():
     owners = {k for k, p in _dp.INVERTER_PROFILES.items()
               if "extra_inverter_power" in p.get("sensors", set())}
     assert owners and all(_dp.INVERTER_PROFILES[k]["register_map"] == SPA for k in owners)
+
+
+# ---------------------------------------------------------------------------
+# Apparent power (input 2040/2041, #510)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("high, low, va", [
+    (0, 22059, 2205.9),     # SPA2, Load First, Vac1 x Iac1 = 2158.6 VA
+    (0, 2591, 259.1),       # kettle test, low load
+    (0, 27488, 2748.8),     # kettle test, 2729.8 W active at the same moment
+])
+def test_apparent_power_decodes(high, low, va):
+    data = _poll({2000: 6, 2040: high, 2041: low})
+    assert data.ac_apparent_power == pytest.approx(va)
+    assert "ac_apparent_power" not in data.unread_fields
+
+
+def test_apparent_power_is_offered_on_spa():
+    owners = {k for k, p in _dp.INVERTER_PROFILES.items()
+              if p["register_map"] == SPA}
+    assert owners
+    for k in owners:
+        assert "ac_apparent_power" in _dp.INVERTER_PROFILES[k]["sensors"], k

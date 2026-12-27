@@ -27,9 +27,11 @@ CLASSES = {"GrowattWitVppChargeCutoffSocNumber": (30404, "vpp_charge_stop_soc"),
 def _namespace():
     tree = ast.parse(SOURCE)
     ns = {"_LOGGER": logging.getLogger("test"), "int": int, "len": len, "Exception": Exception}
-    helper = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef)
-                  and n.name == "_inverter_already_holds")
-    exec(compile(ast.Module(body=[helper], type_ignores=[]), "number.py", "exec"), ns)
+    helpers = [n for n in tree.body
+               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+               and n.name in {"_inverter_already_holds", "_inverter_waking"}]
+    assert len(helpers) == 2
+    exec(compile(ast.Module(body=helpers, type_ignores=[]), "number.py", "exec"), ns)
     methods = {}
     for node in tree.body:
         if isinstance(node, ast.ClassDef) and node.name in CLASSES:
@@ -98,3 +100,31 @@ def test_unreadable_register_still_writes(class_name):
     entity, client, register = _entity(class_name, current=None)
     asyncio.run(METHODS[class_name](entity, 60.0))
     assert client.writes == [(register, 60)]
+
+
+@pytest.mark.parametrize("cls", sorted(CLASSES))
+def test_a_waking_inverter_is_written_without_the_no_op_read(cls):
+    """#515: the no-op read waits out a full timeout on an inverter still waking, and the
+    write goes ahead either way. Skipped, the write is sent at once."""
+    helper_ns = {"_LOGGER": logging.getLogger("test"), "int": int, "len": len}
+    tree = ast.parse(SOURCE)
+    helpers = [n for n in tree.body
+               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+               and n.name in {"_inverter_already_holds", "_inverter_waking"}]
+    exec(compile(ast.Module(body=helpers, type_ignores=[]), "number.py", "exec"), helper_ns)
+
+    class _Waking:
+        _poll_recovering = True
+        reads = 0
+
+        def read_holding_registers(self, register, count):
+            self.reads += 1
+            return [42]
+
+    class _Hass:
+        async def async_add_executor_job(self, fn, *args):
+            return fn(*args)
+
+    client = _Waking()
+    held = asyncio.run(helper_ns["_inverter_already_holds"](_Hass(), client, 30404, 42, cls))
+    assert held is False and client.reads == 0

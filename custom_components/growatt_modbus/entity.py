@@ -23,12 +23,22 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import GrowattModbusCoordinator
+from .write_gate import apply_to_class
 
 
 class GrowattEntity(CoordinatorEntity[GrowattModbusCoordinator]):
     """Common base for all Growatt Modbus entities."""
 
     _attr_has_entity_name = True
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Order every control's writes and drop superseded ones (#510).
+
+        Done here rather than in each of the eighteen write methods, so a control added
+        later is covered without anyone remembering to. See write_gate.py.
+        """
+        super().__init_subclass__(**kwargs)
+        apply_to_class(cls)
 
     def __init__(
         self,

@@ -4,6 +4,219 @@
 
 ---
 
+## v2.0.10-b2
+
+Pre-release. Issues: #532
+
+- **SPH/SPM HU: VPP controls are now offered** (#532). Control Authority, VPP Export Limit
+  Enable and Rate, Remote Power Control, Duration, Charge/Discharge Power and VPP AC Charge
+  Enable appear on SPH/SPM HU units, as on the SPH V2.01 profiles. A unit that does not
+  answer them shows those controls unavailable. Every register answered on an SPM 6000TL-HU
+  (VPP V2.04); writes are not yet tested on HU hardware. Thanks @Kevin-ux7777.
+- **SPM 2500-6000TL-HU(EU) (DTC 21309) is now confirmed** on the SPH/SPM HU profile (#532).
+
+Also includes everything in v2.0.10-b1 below.
+
+## v2.0.10-b1
+
+Pre-release. Issues: #530, #524
+
+- **SPF/SPE: battery power is no longer 10 times too high with the wrong sign** (#530). A
+  battery power scale detected and stored on an earlier version replaced the documented
+  one, which also carries the sign. The stored scale is now ignored on these profiles, and
+  battery power is no longer withheld while the battery is under load. Applies to the SPF
+  3000-6000 ES PLUS and SPE 8000-12000 ES.
+- **SPF/SPE: Battery Current reads the BMS current** (input 205) (#530). Positive is
+  discharging. It read the AC charge current before, which is 0 while discharging. Matched a
+  JK BMS on an SPE 8000-12000 ES; the SPF uses the same protocol but is not yet checked on
+  hardware. If your inverter does not answer input 205, Battery Current shows unknown.
+- **MIN TL-XH2: new Max Output Power Rate control** (holding 3) (#524). Limits AC output to
+  a share of the rated power; confirmed on a MIN 3000TL-XH2. The value is not kept after
+  the inverter is switched off and on.
+- **Max Output Power Rate shows unknown if register 3 cannot be read**, instead of 100%.
+  Applies to every model with this control.
+- **MIN TL-XH2: VPP writes depend on which RJ45 port you use** (#524). Through the port
+  labelled SYN they are refused; through the port labelled RS485 they were accepted. See the
+  [Entity Reference](docs/controls/entity-reference.md).
+
+Thanks @rustem733 for the diagnosis and the BMS readings, and @mzurhorst for the power-limit
+and port tests.
+
+---
+
+## v2.0.9
+
+Promoted to stable from the pre-release line below (b1 through b6). Every change in that
+line is included, and nothing else. See each `v2.0.9-bN` section for the individual reports
+and hardware confirmations behind it.
+
+Issues: #400, #510, #515, #516, #517, #518, #522, #523, #528, #529
+
+The fixes most installs will notice:
+
+- **Serial: a read can no longer hold a CPU core while the inverter is off** (#529).
+  Confirmed on a MIN 3000TL-XE with an FTDI USB adapter. See b6.
+- **Customised entity IDs are no longer reset on restart or reload** (#528). Applies to
+  every model. See b5.
+- **Controls send one write at a time, and the latest request wins** (#510). See b4.
+- **Serial: an inverter that sleeps or wakes slowly no longer holds a shared adapter**
+  (#515). See b1 to b6.
+
+What you may notice on upgrading from v2.0.8:
+
+- **SPF:** Grid Import Energy and Grid Energy start reading. The Energy Dashboard may count
+  the lifetime total as one hour's import; correct that hour under **Developer tools >
+  Statistics** if it does. See b4.
+- **New entities:**
+  - MOD/MID TL3-XH and TL3-HU: Battery Average Cell Temperature and Battery Max Cell
+    Temperature.
+  - MOD/MID TL3-XH: DC-DC Temperature B.
+  - WIT: Battery Average Cell Temperature, and Real Output Power Percent (disabled by
+    default).
+  - SPA: AC Apparent Power.
+  - SPH-TL3: System Fault Word 0-7 (disabled by default).
+- **SPA:** Grid Power reads 0 W when the CT reads no import and no export.
+- **SPE 8000-12000 ES:** Generator Charge Current goes up to 250 A.
+
+Thanks to everyone who tested the betas and sent readings: @jcbaar, @HA-Fredericia,
+@Poweriser-1, @asmith-localphone, @TheSimmayor, @Wojak129, @therajuahammad, @Aston68 and
+@RcRaCk2k.
+
+---
+
+## v2.0.9-b6
+
+Pre-release. Issues: #529, #515
+
+- **Serial: a read can no longer hold a CPU core while the inverter is off** (#529). On a USB or serial RS485
+  adapter, noise on the bus while the inverter was powered down could hold a CPU core near
+  100% until Home Assistant was restarted. A read now gives up after twice the timeout, or
+  once more bytes arrive than any Modbus reply holds, and fails like a normal timeout. One
+  warning is logged the first time. Applies to every serial connection; TCP is unaffected.
+- **A waking inverter is identified once it is fully awake** (#515). Model, serial and
+  firmware were read during the first poll after it started answering, when a MOD TL3-X could
+  return its firmware as `xx1.0`. They are now read on the first clean poll.
+
+Thanks @jcbaar for the CPU measurements, and @HA-Fredericia for the dawn logs.
+
+---
+
+## v2.0.9-b5
+
+Pre-release. Issues: #528, #515, #510, #517
+
+- **Customised entity IDs are no longer reset** (#528). An entity ID changed in Home
+  Assistant's entity settings reverted to the generated one on every restart and reload.
+  Only IDs still in the old v0.6.6 double-prefix form are renamed now. Applies to every
+  model. If you restored IDs by hand, they stay as they are after updating.
+- **A write to an inverter that is still waking is sent sooner** (#515). It skips the two
+  optional reads before writing, each of which could wait out a 12 s timeout. The write and
+  its read-back run as before.
+- **New on SPA: AC Apparent Power** (input 2040/2041) (#510). Agrees with AC voltage x
+  current to within about 2% on an SPA 3000TL-BL.
+- **SPA: Grid Power shows 0 W when the CT reads no import and no export** (#510). It was
+  estimated from load and battery instead, which left out an AC-coupled inverter and could
+  show its output as grid import.
+- **MOD/MID TL3-XH: DC-DC Temperature B shows unknown while the battery sleeps** (#517),
+  instead of 0.0 °C. It reads again when the battery wakes.
+
+Thanks @Poweriser-1 for tracing the entity ID reset to the line, @HA-Fredericia for the dawn
+write logs, @asmith-localphone for the SPA readings, and @TheSimmayor for three days of
+Temperature B history.
+
+---
+
+## v2.0.9-b4
+
+Pre-release. Issues: #523, #510, #522, #517, #400
+
+- **SPF: Grid Import Energy and Grid Energy now read** (#523). They read 0 on every SPF.
+  Grid import is now AC Charge Energy plus AC Discharge Energy, which matched ShinePhone's
+  "Imported from Grid" to 0.1 kWh at two readings. The Energy Dashboard may count the
+  lifetime total as one hour's import when it first appears; correct that hour under
+  **Developer tools > Statistics** if it does.
+- **Controls send one write at a time, and the latest request wins** (#510). Several quick
+  changes to one control could land out of order on the inverter, so it ended up on an
+  earlier value. A request still waiting when a newer one arrives is now dropped. Applies to
+  every number, select and time control.
+- **New on WIT: Real Output Power Percent** (input 101) (#522). Actual output as a
+  percentage of rated power. Diagnostic, disabled by default.
+- **New on MOD/MID TL3-XH maps: DC-DC Temperature B** (input 3177) (#517). Matches
+  ShineTools' "Temperature B" on a MOD 10KTL3-HU.
+- **Register scanner: SPF and SPE scans label input registers with their own names**
+  (#523). They were labelled from the grid-tied map, so for example AC charge energy
+  showed as `Time_Total_H`.
+- The Set Battery Mode action description now gives the hold figure measured on a MOD
+  10KTL3-HU: 2-3 W (#400).
+
+Thanks @therajuahammad for two paired readings against ShinePhone, @asmith-localphone for
+the SPA click-by-click log, @Wojak129 for 40 hours of WIT samples, and @TheSimmayor for the
+ShineTools comparisons.
+
+---
+
+## v2.0.9-b3
+
+Pre-release. Issues: #515, #510
+
+- **Serial: an inverter that wakes slowly no longer holds the shared bus** (#515). The
+  waking state, in which a poll ends at its first block with no reply, now lasts until a
+  poll gets no timeouts or 15 minutes have passed. One MOD TL3-X stayed half-awake for nine
+  minutes after its first answer, with polls of up to 84 s.
+- **Writes during a wake-up run in full** (#515). In b2, a write made while its inverter was
+  waking skipped its check before writing and its read-back without sending either.
+- **Model, serial and firmware are read once the inverter is fully awake** (#515). In b2 a
+  cut-short first poll could leave them "unknown" until Home Assistant restarted.
+- A write whose read-back could not be read now logs "not read back" instead of "verified".
+- **SPA 3000-6000 TL-BL: Priority Mode is enabled by default** (#510). Battery First set
+  over Modbus, inside an enabled window, was seen charging the battery on a SPA3000TL-BL.
+  Installs that already have the select keep it disabled until you enable it.
+- **Time period Enable selects and AC Charge Enable no longer re-send an unchanged value**
+  (#510). They read the register first, as the number controls already do, so an automation
+  that re-applies them does not spend EEPROM writes. Applies to every profile that offers
+  these selects.
+
+Thanks @HA-Fredericia for a second dawn log, with a write timed into the wake-up, and
+@asmith-localphone for the SPA Battery First charging test.
+
+---
+
+## v2.0.9-b2
+
+Pre-release. Issues: #515, #517
+
+- **Serial: a waking inverter no longer holds the shared bus for a minute and a half**
+  (#515). In the first poll after an inverter was unreachable, the poll ends at the first
+  block that gets no reply, even if its live data already arrived. That data is still
+  published, and the settings are read on the next poll. One MOD TL3-X at dawn ignored its
+  settings reads for 85 s after answering its live data. Thanks @HA-Fredericia for the test
+  log.
+- **New on WIT 4-15K: Battery Average Cell Temperature** (input 3191) (#517). It tracks the
+  midpoint of the warmest and coldest cell, and kept tracking the cells on a WIT 15K-HU where
+  Battery Temperature stayed frozen with the battery's CAN link on the Pylon protocol. Thanks
+  @Wojak129.
+
+---
+
+## v2.0.9-b1
+
+Pre-release. Issues: #515, #516, #517, #518
+
+- **Serial: a sleeping inverter no longer holds the shared bus for a minute** (#515). When an
+  inverter that normally answers stops replying and nothing else has answered in that poll,
+  the poll ends at that block instead of timing out on every range. A write to the other
+  inverter on the same adapter then gets the bus. Thanks @HA-Fredericia.
+- **SPE 8000-12000 ES: Generator Charge Current goes up to 250 A** (#516). It was capped at
+  the SPF's 80 A. Thanks @Aston68.
+- **New on MOD/MID TL3-XH and TL3-HU: Battery Average Cell Temperature and Battery Max Cell
+  Temperature** (input 3191-3192) (#517). They read unknown while the BMS is asleep. Read on a
+  MOD 10KTL3-HU with an APX pack. Thanks @TheSimmayor.
+- **New on SPH-TL3: System Fault Word 0-7** (input 1001-1008), shown as raw hex, diagnostic and
+  disabled by default (#518). On one unit Error 428 showed only here, with Fault Code at 0.
+  The bits are not decoded. Thanks @RcRaCk2k.
+
+---
+
 ## v2.0.8
 
 Promoted to stable from the pre-release line below (b1 through b5). Every change in that

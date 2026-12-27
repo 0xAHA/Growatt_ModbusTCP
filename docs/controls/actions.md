@@ -300,6 +300,14 @@ control back to the inverter's own mode
 ([#460](https://github.com/0xAHA/Growatt_ModbusTCP/pull/460)). It needs only register
 30100, so unlike the other modes it also works on MIN TL-XH.
 
+**`hold` brings the battery close to idle, not always to zero.** How close depends on the
+model ([#400](https://github.com/0xAHA/Growatt_ModbusTCP/issues/400)):
+
+| Inverter | Battery power during `hold` |
+|---|---|
+| MOD 10KTL3-XH (DTC 5400) | about 140 W charging, at night with no PV |
+| MOD 10KTL3-HU (DTC 5401, APX battery) | 2-3 W charging, with and without PV, at 54 % down to about 19 % SOC |
+
 ## Write a time-of-use schedule
 
 Pushes a whole schedule so the inverter follows it even if Home Assistant is offline. Up to

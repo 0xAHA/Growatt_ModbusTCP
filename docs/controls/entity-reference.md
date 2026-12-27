@@ -14,6 +14,10 @@ Two fundamentally different control models are used across the supported inverte
 
 All writes use **read-back verification** — after writing, the integration reads the register back to confirm the value stuck. If a ShineWiFi dongle overwrites the value on the next poll cycle, a persistent notification is shown in the HA UI.
 
+Most stored settings are also **read before they are written**, and a value the inverter already holds is not sent, so an automation that re-applies the same setting does not spend EEPROM writes. This covers the number controls (rates, SOC limits), the time period start/end times, the time period **Enable** selects, AC Charge Enable and the SPA Priority Mode (from v2.0.9-b3 for the Enable selects and AC Charge Enable). It cannot stop a write that *changes* the value.
+
+Changes to one control made in quick succession, such as several clicks on a number's arrows, are written **one at a time, in the order they were made**. A change still waiting when a newer one arrives is dropped unsent, so only the latest value is written ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)). Before this, an early click's write could land after later ones and leave an older value in the register. A dashboard with an explicit Apply step still sends fewer writes than clicking through each step.
+
 ### Persistent Holding Register Writes (SPH, SPF, MOD)
 
 - **How it works:** Write a value to a Modbus holding register. The setting takes effect immediately and persists until changed again — it survives inverter restarts.
@@ -55,6 +59,15 @@ All writes use **read-back verification** — after writing, the integration rea
 | Grid First Period 1 Enable | Select | 1082 | Disabled (0), Enabled (1) | Enable discharge slot 1 |
 | Grid First Period 2/3 | Time / Select | 1083-1088 | as above | Discharge schedule slots 2 and 3 |
 | Battery First / Grid First 4-6 | Time / Select | 1017-1034 | as above | Extra slots - see the note below |
+
+**SPH/SPM HU models do not answer the 1000+ battery controls above.** They are not offered
+on HU. In releases after v2.0.10-b1 the HU profile carries the VPP holding block instead, the same one
+the SPH V2.01 profiles use: Control Authority (30100), VPP Export Limit Enable and Rate
+(30200-30201), and Remote Power Control, Duration, Charge/Discharge Power and VPP AC Charge
+Enable (30407-30410). They behave as described for [WIT](#wit-commercial-hybrid-inverters),
+including going unavailable on a unit that does not answer the block. An SPM 6000TL-HU on VPP
+V2.04 answered all of them ([#532](https://github.com/0xAHA/Growatt_ModbusTCP/issues/532));
+writes through them have not yet been tested on HU hardware.
 
 **Two independent schedules.** Battery First (1100-1108) is the charge schedule and Grid
 First (1080-1088) is the discharge/export schedule. They run concurrently and do not
@@ -174,11 +187,27 @@ input registers 1067-1079 ("UPS information" in protocol V1.39):
 | EPS Current Phase R / S / T | 1069 / 1073 / 1077, 0.1 A | |
 | EPS Power Phase R / S / T | 1070-1071 / 1074-1075 / 1078-1079, 0.1 VA | Apparent power (VA), not W |
 | EPS Power | Sum of the three phases | Unknown if any phase did not read |
-| EPS Frequency | 1067, 0.01 Hz | Reads 0 while on-grid |
+| EPS Frequency | 1067, 0.01 Hz | Unknown while the register reads 0, as it does on-grid. Not yet confirmed off-grid |
 
 Load percent (1080) and power factor (1081) are not mapped yet: their scale is not confirmed
 on hardware. SPA-TL3 shares the register map but does not get the EPS device until it has
 been checked against these registers.
+
+### System fault words on SPH-TL3
+
+**System Fault Word 0** to **System Fault Word 7** show input registers 1001-1008 as raw hex
+values, for example `0x0080`. They are diagnostic and **disabled by default**; enable them
+from the inverter device page.
+
+On an SPH 10000TL3 showing Error 428 on its display for two days, **Fault Code** stayed 0
+the whole time. Only these words changed: word 2 read `0x0080`, word 4 `0x0020` and word 5
+`0x1000`, and all were `0x0000` once the fault cleared
+([#518](https://github.com/0xAHA/Growatt_ModbusTCP/issues/518)). The protocol refers these
+bits to a fault table that isn't in any document we have, so the integration doesn't decode
+them. If the inverter reports a fault and Fault Code reads 0, these values are worth passing
+to Growatt support.
+
+Not every bit is a fault: word 7 read `0x0C00` during normal operation on the same unit.
 
 ### Battery capacity from the BMS fuel gauge
 
@@ -232,7 +261,7 @@ appears as the firmware of the **Battery** device in Home Assistant.
 Charge Stop SOC and AC Charge Enable — an overlap that runs through this whole protocol.
 
 **Notes:**
-- All SPH variants share the same 1000+ register range — controls apply across 3–6kW, 7–10kW, and HU variants automatically.
+- SPH 3-6kW and 7-10kW share the same 1000+ control range. HU models do not answer it; see the HU note under the control table.
 - Time periods use HHMM format: `530` = 05:30, `2300` = 23:00.
 - Controls are polled on every coordinator update and reflected in Home Assistant state without restart.
 
@@ -334,7 +363,7 @@ installed number and does not change when a module sleeps
 | Bulk Charge Voltage | Number | 35 | 48.0–58.4 V | C.V. charging voltage (LCD Program 19). Disabled by default |
 | Float Charge Voltage | Number | 36 | 48.0–58.4 V | Floating charging voltage (LCD Program 20). Disabled by default |
 | AC Charge Current | Number | 38 | 0–80 A | Max charging current from AC/grid (LCD Program 11) |
-| Generator Charge Current | Number | 83 | 0–80 A | Max charging current from generator. Unavailable on models that answer `0xFFFF` — they have no such setting |
+| Generator Charge Current | Number | 83 | 0–80 A (SPE 8000-12000 ES: 0–250 A) | Max charging current from generator. Unavailable on models that answer `0xFFFF` — they have no such setting. The SPE range is what an SPE 12000 ES offers on the inverter ([#516](https://github.com/0xAHA/Growatt_ModbusTCP/issues/516)) |
 | Battery to Utility Switchover | Number | 37 | 0–100 % (Lithium) / 20–64 V (Lead-acid) | SOC/voltage to switch from battery to utility |
 | Utility to Battery Switchover | Number | 95 | 0–100 % (Lithium) / 20–64 V (Lead-acid) | SOC/voltage to switch back from utility to battery |
 | Battery Cut-Off | Number | 82 | 0–100 % (Lithium) / 20–64 V (Lead-acid) | Undervoltage cut-off: how deep the battery discharges before the inverter stops drawing from it |
@@ -414,6 +443,24 @@ is withheld rather than offered and ignored. Range and behaviour are confirmed o
 SPF 6000ES Plus; smaller units in this family accept a lower maximum, and a value above
 what your model allows will be rejected by the inverter and the entity will revert
 ([#376](https://github.com/0xAHA/Growatt_ModbusTCP/issues/376)).
+
+**Grid Import Energy is AC Charge Energy plus AC Discharge Energy.** The SPF has no grid
+import counter of its own. It splits the energy it takes from the grid by where it goes: **AC
+Charge Energy** (input 56-59) is grid into the battery, **AC Discharge Energy** (input 64-67)
+is grid passed through to the loads. Grid Import Energy Today and Total are their sum, and
+Grid Energy Today and Total follow from that, since the SPF does not export. This matches
+ShinePhone's **Imported from Grid** to 0.1 kWh on an SPF 6000 ES Plus, checked at two
+operating points
+([#523](https://github.com/0xAHA/Growatt_ModbusTCP/issues/523)). Up to v2.0.8 all four
+sensors read 0 on every SPF.
+
+**Battery Current is the BMS current (input 205).** Positive is discharging, negative is
+charging. On an SPE 8000-12000 ES it matched a JK BMS within a few percent while charging,
+discharging and near idle
+([#530](https://github.com/0xAHA/Growatt_ModbusTCP/issues/530)); the SPF 3000-6000 ES PLUS
+uses the same protocol, but this is not yet checked on one. If your unit does not answer
+input 205 (for example with no BMS communication), Battery Current shows unknown. Up to
+v2.0.9 it read input 68, which is the AC charge current and is 0 while discharging.
 
 **Notes:**
 - SPF is an off-grid inverter — there is no grid export. The grid is treated as an AC input source for charging/backup.
@@ -561,6 +608,22 @@ produces. Growatt reports very low production (a few hundred watts) as 0. **Extr
 and **Extra Energy Total** read 0 on the one unit checked so far, even while it was producing.
 For a kWh figure, add an **Integral** helper on Extra Power to Grid instead.
 
+### Output power percent and derating
+
+**Real Output Power Percent** (input 101) is the inverter's actual AC output as a percentage
+of its rated power. It is a diagnostic sensor, **disabled by default**. On a WIT 15K-HU it
+tracked AC power divided by 15 kW very closely, and under a fixed 68% VPP setpoint it moved
+between 59% and 68%. So it shows what the inverter is delivering, not the setpoint
+([#522](https://github.com/0xAHA/Growatt_ModbusTCP/issues/522)).
+
+**Derating Mode** (input 104) names the codes Growatt documents (0-21). Anything else
+shows as `Unknown (n)`. On that WIT 15K-HU, code **107** appeared only while VPP remote
+control was on. While it was off, the register read 0 (no derating) or 14 (single inverter
+export limit). Growatt has
+not documented 107, so the integration does not give it a name. Code **129** appeared on the
+same unit only while Growatt support were troubleshooting it, both while its battery readings
+were wrong and during normal charging, so it cannot be tied to either.
+
 See [WIT Control Guide](wit-guide.md) for full protocol documentation.
 
 ---
@@ -674,6 +737,7 @@ state; see the [WIT section](#wit-commercial-hybrid-inverters) for its states.
 | Battery Voltage | 3169 | Battery voltage (×0.01 V) |
 | Battery Current | 3170 | Battery current (×0.1 A) |
 | DC-DC Temperature | 3176 | Battery-side DC-DC stage temperature (×0.1 °C). Not the pack temperature — see [#362](https://github.com/0xAHA/Growatt_ModbusTCP/issues/362) |
+| DC-DC Temperature B | 3177 | Second DC-DC stage temperature (×0.1 °C), ShineTools "Temperature B". On a MOD 10KTL3-HU 3176 reads 0 and this one carries the reading ([#517](https://github.com/0xAHA/Growatt_ModbusTCP/issues/517)). It reads 0 while the battery sleeps at minimum SOC, so it shows unknown whenever it and both BMS cell temperatures read 0 together |
 | Battery Charge Power | 3178/3179 | Charge power (×0.1 W) |
 | Battery Discharge Power | 3180/3181 | Discharge power (×0.1 W) |
 | Battery Charge Today | 3129/3130 | Energy charged today (kWh) |
@@ -835,6 +899,34 @@ charge setpoint, or between PV and grid charging
 current limits expressed as power. Other batteries may report different currents, and what
 sets the current (BMS, temperature, SOC) hasn't been tested.
 
+**Battery Average Cell Temperature**, **Battery Max Cell Temperature** and **Battery Min Cell
+Temperature** (MOD/MID TL3-XH and TL3-HU) are the battery's own cell temperatures from the
+BMS, input 3191, 3192 and 3193. A MOD 10KTL3-HU with an APX 2.0 pack read average 20.3 °C,
+maximum 22.7 °C and minimum 18.1 °C
+([#517](https://github.com/0xAHA/Growatt_ModbusTCP/issues/517)). When the battery is idle at
+minimum SOC the BMS sleeps and all three read 0, so they show as unknown rather than 0 °C.
+
+The minimum is not checked against an app, because no Growatt app shows one. It is mapped
+from five readings at different operating points: 3193 was below the average every time, and
+the average sat at the midpoint of 3192 and 3193 within 0.15 °C. In cold conditions it is the
+one to watch, since the BMS may limit charging on the coldest cell. They
+are not the same as **DC-DC Temperature** (input 3176) or **DC-DC Temperature B** (input
+3177), which are the inverter's battery-side power stage. In the installer app ShineTools
+these two appear as "Temperature A" and "Temperature B". The register this integration calls
+**Inverter Temperature** (input 93, "Inverter temperature" in the protocol) is shown there
+as "Internal ambient temperature".
+
+Despite its name, the average is the **midpoint of the warmest and coldest cell**, not a mean
+of every sensor. On a WIT 15K-HU with two JK BMS packs it matched (min + max) / 2 within
+0.1 °C at three readings, where a true mean of the eight sensors was about 0.4 °C off. The
+MOD readings above fit the same pattern.
+
+The **WIT 4-15K** has **Battery Average Cell Temperature** only, from the same input 3191
+([#517](https://github.com/0xAHA/Growatt_ModbusTCP/issues/517)). On that unit, with the
+battery's CAN link set to the Pylon protocol, **Battery Temperature** (input 31223) stayed
+frozen while 3191 kept tracking the cells. Its maximum register held a stale value, so the
+WIT has no Max Cell Temperature sensor.
+
 ---
 
 ## MIN TL-XH2 Hybrid (VPP only)
@@ -862,6 +954,25 @@ post that on #461 if you can take it.
 | Remote Power Control Charging Time | Number | 30408 | 0–1440 min | Duration of the command. Disabled by default |
 | Remote Charge And Discharge Power | Number | 30409 | -100 to 100 % | Positive charges, negative discharges. Disabled by default |
 | VPP AC Charge Enable | Select | 30410 | Disabled / PV priority / AC priority | Allows charging from the grid. Disabled by default |
+| Max Output Power Rate | Number | holding 3 | 0–100 % | Limits AC output to a share of the rated power. Not stored on the unit tested: see [below](#max-output-power-rate-holding-3) |
+| Static Active Power Limit | Number | 30154 | 0–100 % | Limits AC output to a share of the rated power, only while Control Authority is Enabled. Not stored. Disabled by default |
+
+**Limiting output.** Use **Max Output Power Rate**. On a MIN 3000TL-XH2, 10 % and 20 % limited
+AC output to that share of 3 kW, and the rate was gone after the inverter was switched off
+and on ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)).
+
+Holding 3 is not answered through the port labelled **RS485**. On that port, use **Static
+Active Power Limit** (30154) instead. It took effect only after **Control Authority** was set
+to Enabled; with Control Authority off, the inverter ignored the percentage (#524). Both are
+disabled by default: enable them under the device's entities. Set Control Authority back to
+Disabled when you are done, because while it is on the inverter's own time-of-use schedule
+is not in effect.
+
+**Which RJ45 port you use matters for VPP writes.** On the same inverter, wired to the port
+labelled **SYN**, writes to the VPP registers were refused (Illegal Function on 30200, and
+30154 refused both Modbus write function codes). Wired to the port labelled **RS485**
+(VPP communication), a write to 30154 was accepted and read back. If the **VPP Export Limit**
+controls report Illegal Function, check which port your adapter is on.
 
 With these mapped, the **Set Battery Mode** action works on the XH2. `charge` at 25 % charged
 at about 600 W, a quarter of the 2.5 kW the battery reports as its maximum, and `release`
@@ -910,7 +1021,7 @@ The range is the inverter's MPPT window; the right value for you depends on your
 | **MOD / MID** TL3-XH | Yes | Persistent writes | Allow Grid Charge, Time Period Priority/Enable (×9) | Charge Rate, Charge Stop SOC, Grid Charge Stop SOC, Discharge Rate, Discharge Stop SOC, Time Period Start/End (×9) |
 | **MIN** (no battery) | No | — | — | — |
 | **MIN TL-XH** (with battery) | Yes | Persistent writes | Priority Mode, Allow Grid Charge and TOU Priority/Enable (Allow Grid Charge disabled by default) | Charge Rate, Charge Stop SOC, Discharge Stop SOC (plus TOU Start/End times ×9) |
-| **MIN TL-XH2** | Yes (timed) | VPP overrides | Remote Power Control Enable, VPP AC Charge Enable | On-Grid Discharge Stop SOC, Remote Power Control Charging Time, Remote Charge And Discharge Power |
+| **MIN TL-XH2** | Yes (timed) | VPP overrides | Remote Power Control Enable, VPP AC Charge Enable | On-Grid Discharge Stop SOC, Remote Power Control Charging Time, Remote Charge And Discharge Power, Max Output Power Rate |
 | **MIC** | No | Persistent writes | — | PV Startup Voltage (MIC MIN-range profile) |
 
 ---
@@ -986,7 +1097,11 @@ V1.39 protocol). Before each write the integration reads it:
   again, because nothing on the inverter records what was written.
 
 Seen on two MOD TL3-X with holding 2 = `65535`
-([#501](https://github.com/0xAHA/Growatt_ModbusTCP/issues/501)).
+([#501](https://github.com/0xAHA/Growatt_ModbusTCP/issues/501)), and on a MIN 3000TL-XH2 with
+holding 2 = `0`, where the written rate was also gone after the inverter was switched off and
+on ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)).
+
+If register 3 cannot be read at all, the entity shows unknown instead of `100`.
 
 ---
 
@@ -994,18 +1109,56 @@ Seen on two MOD TL3-X with holding 2 = `65535`
 
 | Entity | Type | Register | Notes |
 |---|---|---|---|
-| Priority Mode | Select | Holding 1044 | Load First (0), Battery First (1), Grid First (2). **Disabled by default** |
+| Priority Mode | Select | Holding 1044 | Load First (0), Battery First (1), Grid First (2). Enabled by default from v2.0.9-b3 |
 | Extra Inverter Power | Sensor | Input 2102/2103 | Power measured by the CT2 clamp, usually on a second, AC-coupled PV inverter's output |
+| AC Apparent Power | Sensor | Input 2040/2041 | The SPA's own AC output in VA. Read at three operating points in [#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510): within about 2% of AC voltage x current, and just above the active power under a steady kettle load |
 
 **Priority Mode.** The protocol lists holding 1044 as read-only. On a SPA3000TL-BL it read
 `0`, `1`, `0` while Load First, Battery First and Load First were set in Shine, so it shows the
 mode in force ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)). The same unit
 then accepted Modbus writes of Battery First and Load First, and each one read back correctly.
-The select still starts disabled, for two reasons. One earlier Battery First write did not
-stick, and nobody knows why yet. Nobody has yet watched the inverter run in a mode that was set
-over Modbus. Enable it under the inverter device's entity settings. If a write does not stick,
-the log shows a warning that the value reverted. Battery First and Grid First only act inside an
-enabled time window for that mode.
+Battery First set from the select, inside an enabled Battery First window, made the battery
+charge from the grid, and Load First stopped it again. Enabling Battery First Period 1 on its
+own also moves 1044 to Battery First. One earlier Battery First write did not stick, cause
+unknown; if a write does not stick, the log shows a warning that the value reverted. Battery
+First and Grid First only act inside an enabled time window for that mode.
+
+The select was disabled by default until v2.0.9-b3. An install that already had it keeps it
+disabled; enable it under the inverter device's entity settings.
+
+**AC Charge Stop SOC (holding 1091) takes effect on the SPA.** On a SPA3000TL-BL at 91%,
+setting it to 95% from Home Assistant restarted charging, which stopped at 96%. ShineServer
+still showed 50% throughout, so it does not reflect this setting; the inverter's own value
+does ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)).
+
+It caps charging **from the grid** only. With it at 75% in Load First, a SPA3000TL-BL kept
+charging past it, to 81%, on surplus from an AC-coupled PV inverter on CT2, while another
+stopped grid charging at its 85% setting. The SPH-TL3 behaves the same way with its own PV
+(see [the three control blocks](#sph-hybrid-inverters) above).
+
+**AC Charge Power Rate (holding 1090) does not limit charging in Load First.** The protocol
+defines it as the charge power rate *when Battery First*. With it at 0% in Load First, a
+SPA3000TL-BL still charged at about 1.06 kW from surplus on CT2, against 0.99 kW at 100%
+([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)). Discharge Power Rate
+(1070) is likewise the rate *when Grid First*.
+
+**AC Charge Enable (holding 1092) does not show whether the SPA may charge from the grid.**
+Two SPA3000TL-BL units read 1092 as `0` (Disabled) on every one of 224 reads across a
+Battery First window, while both charged from the grid at about 2.8 kW overnight, with no PV
+([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)). What writing `1` does on
+the SPA has not been tested. Battery First time slots and AC Charge Stop SOC are what
+governed grid charging on those units.
+
+**Grid Power when CT1 reads zero both ways.** The SPA's grid measurement is CT1, and the SPA
+cannot run without it, so CT1 reading 0 import and 0 export is shown as a balanced grid, 0 W.
+Before this, Grid Power was estimated from load and battery power in that case, which left out
+the AC-coupled inverter on CT2. A balanced site then showed that inverter's output as grid
+import ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)).
+
+**Extra Inverter Power against the second inverter's own reading.** With the CT2 clamp on a
+Solis inverter's output, CT2 read about 110-120 W above the Solis figure at low output,
+narrowing to about 50-90 W near 2 kW. A fixed offset like that is not a scale error, and at
+2 kW the two agree to within a few percent. The integration applies no correction.
 
 1044 is a stored setting. Selecting the mode the inverter is already in sends nothing: the
 select reads the register first and skips the write. An automation that sets the mode on every

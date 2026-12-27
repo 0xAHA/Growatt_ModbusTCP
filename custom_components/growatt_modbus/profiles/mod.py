@@ -247,11 +247,20 @@ MOD_6000_15000TL3_XH = {
         # BmsSoc=100 and BmsVbat=428.7 V — the BMS is communicating and simply does not
         # publish a cell temperature. So MOD/MID has no battery temperature over Modbus,
         # and inventing one from a nearby plausible register is exactly the trap this
-        # comment exists to prevent. (Bdc1Temp2 = 39.4 °C also exists; its address is
-        # unknown and deliberately not guessed.)
+        # comment exists to prevent. (Bdc1Temp2 = 39.4 °C also exists; it was not
+        # guessed at the time. #517 later matched V1.39 TempB, input 3177, to ShineTools
+        # "Temperature B" on a MOD - see 3177 below.)
         3176: {'name': 'dcdc_temp', 'scale': 0.1, 'unit': '°C', 'signed': True,
                'desc': 'Bdc1Temp1 — bidirectional DC-DC converter temperature, NOT battery '
                        'temperature (confirmed against ShineApp, #362)'},
+        # V1.39 names 3176/3177 TempA/TempB, and ShineTools (installer app) shows "Internal
+        # info - Temperature A / Temperature B" by the same names. MOD 10KTL3-HU with APX
+        # (#517), 7 Dec: ShineTools A = 0.0 / B = 20.9 °C, then 3176 = 0 / 3177 = 210 read a
+        # few minutes later. 3177 had once equalled 3191 (BMS cell average) on this unit;
+        # here it read 21.0 against 3191 = 23.7, so they are independent sources.
+        3177: {'name': 'dcdc_temp_b', 'scale': 0.1, 'unit': '°C', 'signed': True,
+               'desc': 'Bdc1 TempB - second DC-DC stage temperature (ShineTools '
+                       '"Temperature B", #517)'},
 
         # Battery Power (3000 range - separate charge/discharge registers)
         # These follow the MIN TL-XH pattern for ARK battery systems
@@ -259,6 +268,26 @@ MOD_6000_15000TL3_XH = {
         3179: {'name': 'discharge_power_low', 'scale': 1, 'unit': '', 'pair': 3178, 'combined_scale': 0.1, 'combined_unit': 'W', 'desc': 'Battery discharge power (unsigned, positive=discharging)'},
         3180: {'name': 'charge_power_high', 'scale': 1, 'unit': '', 'pair': 3181, 'desc': 'Battery charge power HIGH (unsigned)'},
         3181: {'name': 'charge_power_low', 'scale': 1, 'unit': '', 'pair': 3180, 'combined_scale': 0.1, 'combined_unit': 'W', 'desc': 'Battery charge power (unsigned, positive=charging)'},
+
+        # BMS cell temperatures (V1.39 3191 BmsBatteryAvgTemp, 3192 BmsMaxCellTemp, 0.1 °C).
+        # MOD 10KTL3-HU with an APX 2.0 pack (#517), three readings at different operating
+        # points: 3191 = 203/191/226 always between 3193 = 181/181/213 and 3192 =
+        # 227/201/237. The doc's labels for 3193-3195 are garbled. 3193 is the minimum:
+        # no Growatt app shows a minimum cell temperature to check it against, but at five
+        # readings (3-8 Dec) it was below 3191 every time and 3191 equalled
+        # (3192 + 3193) / 2 within 0.15 C - and 3191 is the midpoint of max and min
+        # (WIT, against the BMS's own min/max), so with 3192 the maximum, 3193 is the
+        # minimum. Not mapped on the WIT, where 3193 read 0. All of 3189-3195 read 0 with
+        # the BMS asleep - see _read_bms_cell_temps().
+        #
+        # This is the battery's own cell temperature, unlike 3176 above (the DC-DC stage)
+        # and 31223 (reads 0 on this unit). Signed: the pack can sit in an unheated garage.
+        3191: {'name': 'bms_cell_temp_avg', 'scale': 0.1, 'unit': '°C', 'signed': True,
+               'desc': 'BmsBatteryAvgTemp - BMS average cell temperature (#517)'},
+        3192: {'name': 'bms_cell_temp_max', 'scale': 0.1, 'unit': '°C', 'signed': True,
+               'desc': 'BmsMaxCellTemp - BMS maximum cell temperature (#517)'},
+        3193: {'name': 'bms_cell_temp_min', 'scale': 0.1, 'unit': '°C', 'signed': True,
+               'desc': 'BMS minimum cell temperature (labelled BmsBatteryAvgTemp2; #517)'},
 
         # === BACKUP BOX (Growatt SYN backup box, RS485 at regs 3281-3342) ===
         # Confirmed active on MOD 10KTL3-XH-BP via ledermueller scan (Issue #336):

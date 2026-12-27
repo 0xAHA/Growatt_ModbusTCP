@@ -108,6 +108,10 @@ WIT_4000_15000TL3 = {
 
         # Status
         100: {'name': 'power_factor', 'scale': 1, 'unit': ''},
+        # V1.39 RealOPPercent. On a WIT 15K-HU it tracked AC power / rated power at a
+        # correlation of 0.9997 over 483 samples, and moved 59-68% under a fixed 68% VPP
+        # setpoint - the actual output, not a copy of the setpoint (#522).
+        101: {'name': 'real_output_power_percent', 'scale': 1, 'unit': '%', 'desc': 'Real output power percent (V1.39 RealOPPercent)'},
         104: {'name': 'derating_mode', 'scale': 1, 'unit': ''},
         105: {'name': 'fault_code', 'scale': 1, 'unit': ''},
         112: {'name': 'warning_code', 'scale': 1, 'unit': ''},
@@ -151,6 +155,16 @@ WIT_4000_15000TL3 = {
         3169: {'name': 'battery_voltage_3k', 'scale': 0.01, 'unit': 'V', 'desc': 'Vbat fallback (3k range, 0.01V scale)'},
         3170: {'name': 'battery_current_3k', 'scale': 0.1,  'unit': 'A', 'signed': True, 'desc': 'Ibat fallback (3k range)'},
         3171: {'name': 'battery_soc_3k',     'scale': 1,    'unit': '%', 'desc': 'SOC fallback (3k range)'},
+
+        # BMS "average" cell temperature (#517). On a WIT 15K-HU (DTC 5603) with two JK BMS
+        # packs, CAN protocol Pylon LV, three readings at different temperatures matched the
+        # midpoint of the BMS's own min and max cell temperatures within 0.1 C: 22.8 vs
+        # 22.70, 21.4 vs 21.45, 23.2 vs 23.25. Battery temperature (31223) stayed frozen
+        # throughout on that protocol. The maximum (3192), 3218 and 31224 sat at a stale
+        # 17.1 C below the coldest cell, so only 3191 is mapped. Kept off the 29.9-50K map,
+        # which spreads this block, until a unit of that family has been read.
+        3191: {'name': 'bms_cell_temp_avg', 'scale': 0.1, 'unit': '°C', 'signed': True,
+               'desc': 'BMS average cell temperature (midpoint of max and min cell)'},
 
         # Battery Range (8000-8124)
         8034: {'name': 'battery_voltage', 'scale': 0.1, 'unit': 'V'},
@@ -726,6 +740,11 @@ WIT_29900_50000TL3_XHU = {
         30000: {'name': 'dtc_code', 'scale': 1, 'unit': '', 'access': 'RO', 'desc': 'Device Type Code: 5601 for WIT 29.9-50K-XHU', 'default': 5601},
     },
 }
+
+# Input 3191 was read on a WIT 15K-HU only (#517); this family has not been checked, and
+# polling it here would add a block to every poll for a value no sensor of this profile
+# shows.
+del WIT_29900_50000TL3_XHU['input_registers'][3191]
 
 
 # Export all WIT profiles

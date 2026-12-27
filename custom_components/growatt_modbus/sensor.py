@@ -660,6 +660,16 @@ SENSOR_DEFINITIONS = {
         "attr": "dcdc_temp",
         "condition": lambda data: hasattr(data, 'dcdc_temp'),
     },
+    # MOD/MID input 3177 (BDC TempB). No hasattr condition: the field is a dataclass
+    # field, so one would be decorative - the profile sensor set is the filter (#517).
+    "dcdc_temp_b": {
+        "name": "DC-DC Temperature B",
+        "icon": "mdi:thermometer",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": UnitOfTemperature.CELSIUS,
+        "attr": "dcdc_temp_b",
+    },
     "buck1_temp": {
         "name": "Buck1 Temperature",
         "icon": "mdi:thermometer",
@@ -991,6 +1001,34 @@ SENSOR_DEFINITIONS = {
         "entity_category": EntityCategory.DIAGNOSTIC,
         "description": "Rated capacity of one battery module.",
     },
+    # BMS cell temperatures, MOD TL3-XH/HU input 3191-3192 (#517). Unknown while the BMS
+    # sleeps (both read 0) rather than 0 °C.
+    "bms_cell_temp_avg": {
+        "name": "Battery Average Cell Temperature",
+        "icon": "mdi:thermometer",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": UnitOfTemperature.CELSIUS,
+        "attr": "bms_cell_temp_avg",
+    },
+    "bms_cell_temp_max": {
+        "name": "Battery Max Cell Temperature",
+        "icon": "mdi:thermometer-high",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": UnitOfTemperature.CELSIUS,
+        "attr": "bms_cell_temp_max",
+    },
+    # Input 3193 (#517), MOD TL3-XH/HU only: below the average at every reading, with the
+    # average at the midpoint of 3192 and 3193.
+    "bms_cell_temp_min": {
+        "name": "Battery Min Cell Temperature",
+        "icon": "mdi:thermometer-low",
+        "device_class": SensorDeviceClass.TEMPERATURE,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": UnitOfTemperature.CELSIUS,
+        "attr": "bms_cell_temp_min",
+    },
     # Maximum allowable battery power, VPP 31210-31213 (#507). A live limit reported by the
     # inverter, which moves with the battery's state; not the power actually flowing.
     "battery_max_charge_power": {
@@ -1258,6 +1296,15 @@ SENSOR_DEFINITIONS = {
         "icon": "mdi:speedometer-slow",
         "attr": "derating_mode",
     },
+    # WIT input 101 (V1.39 RealOPPercent): actual output as % of rated power (#522).
+    "real_output_power_percent": {
+        "name": "Real Output Power Percent",
+        "icon": "mdi:gauge",
+        "state_class": SensorStateClass.MEASUREMENT,
+        "unit": PERCENTAGE,
+        "attr": "real_output_power_percent",
+        "disabled_by_default": True,
+    },
     "fault_code": {
         "name": "Fault Code",
         "icon": "mdi:alert-circle",
@@ -1267,6 +1314,72 @@ SENSOR_DEFINITIONS = {
         "name": "Warning Code",
         "icon": "mdi:alert",
         "attr": "warning_code",
+    },
+    # Storage-range system fault words 0-7 (input 1001-1008, SPH-TL3, #518). Raw bit
+    # fields shown as hex: the bit table is not documented, so nothing is decoded.
+    "storage_fault_word_0": {
+        "name": "System Fault Word 0",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_0",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_1": {
+        "name": "System Fault Word 1",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_1",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_2": {
+        "name": "System Fault Word 2",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_2",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_3": {
+        "name": "System Fault Word 3",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_3",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_4": {
+        "name": "System Fault Word 4",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_4",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_5": {
+        "name": "System Fault Word 5",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_5",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_6": {
+        "name": "System Fault Word 6",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_6",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
+    },
+    "storage_fault_word_7": {
+        "name": "System Fault Word 7",
+        "icon": "mdi:alert-circle-outline",
+        "attr": "storage_fault_word_7",
+        "hex": True,
+        "entity_category": EntityCategory.DIAGNOSTIC,
+        "disabled_by_default": True,
     },
     "dry_contact_state": {
         "name": "Dry Contact State",
@@ -2416,6 +2529,11 @@ class GrowattModbusSensor(GrowattEntity, SensorEntity):
                 # because energy_today is MPPT DC yield, not AC output. Issue #336.
                 if is_sph_family or is_xh_hybrid:
                     import_energy = getattr(data, "energy_to_user_today", 0)
+                elif hasattr(data, "energy_from_grid_today"):
+                    # SPF: AC charge + AC discharge, set only by the poll (#523).
+                    if "energy_from_grid_today" in data.unread_fields:
+                        return None
+                    import_energy = data.energy_from_grid_today
                 else:
                     load_energy = getattr(data, "load_energy_today", 0)
                     solar_energy = getattr(data, "energy_today", 0)
@@ -2438,6 +2556,11 @@ class GrowattModbusSensor(GrowattEntity, SensorEntity):
                 # includes battery cycling losses. Issue #336.
                 if is_sph_family or is_xh_hybrid:
                     import_energy = getattr(data, "energy_to_user_total", 0)
+                elif hasattr(data, "energy_from_grid_total"):
+                    # SPF: AC charge + AC discharge, set only by the poll (#523).
+                    if "energy_from_grid_total" in data.unread_fields:
+                        return None
+                    import_energy = data.energy_from_grid_total
                 else:
                     load_energy = getattr(data, "load_energy_total", 0)
                     solar_energy = getattr(data, "energy_total", 0)
@@ -2473,6 +2596,9 @@ class GrowattModbusSensor(GrowattEntity, SensorEntity):
                     # caused the broken formula path to fire on hybrid profiles mid-day,
                     # producing values that rise then fall as PV output increases. Issue #336.
                     # energy_from_grid_today takes priority if present; fall back to energy_to_user_today.
+                    # Only SPF sets it (AC charge + AC discharge, #523); unread is unknown, not 0.
+                    if "energy_from_grid_today" in getattr(data, "unread_fields", ()):
+                        return None
                     raw_value = getattr(data, "energy_from_grid_today", energy_to_user_today)
                 else:
                     # No hardware import register — calculate from load/solar/export.
@@ -2501,6 +2627,9 @@ class GrowattModbusSensor(GrowattEntity, SensorEntity):
                 if has_hardware_import:
                     # Hardware bidirectional meter — do NOT gate on > 0 (same fix as daily sensor).
                     # energy_from_grid_total takes priority if present; fall back to energy_to_user_total.
+                    # Only SPF sets it (AC charge + AC discharge, #523); unread is unknown, not 0.
+                    if "energy_from_grid_total" in getattr(data, "unread_fields", ()):
+                        return None
                     raw_value = getattr(data, "energy_from_grid_total", energy_to_user_total)
                 else:
                     # No hardware import register — calculate from load/solar/export.
@@ -2621,6 +2750,10 @@ class GrowattModbusSensor(GrowattEntity, SensorEntity):
         # Apply value map if defined (returns named string instead of raw integer)
         if "value_map" in self._sensor_def:
             return self._sensor_def["value_map"].get(int(value), f"Unknown ({value})")
+
+        # Raw bit field, shown the way a protocol table or a support engineer reads it (#518)
+        if self._sensor_def.get("hex"):
+            return f"0x{int(value) & 0xFFFF:04X}"
 
         # Round numeric values to reasonable precision
         if isinstance(value, float) and "precision" in self._sensor_def:

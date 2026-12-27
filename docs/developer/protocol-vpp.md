@@ -79,7 +79,7 @@ that model has, for most entries, never been verified against hardware. See
 | 21304 | SPM 3000-6000TL-HU | SPH/SPM HU (8-10kW) | :material-check-circle:{ .dtc-ok }&nbsp;Confirmed |
 | 21305 | SPM 3000-6000TL-HU(BR) | SPH/SPM HU (8-10kW) | :material-help-circle:{ .dtc-unknown }&nbsp;Unconfirmed |
 | 21308 | SPM 3000-6000TL-HU(IT) | SPH/SPM HU (8-10kW) | :material-help-circle:{ .dtc-unknown }&nbsp;Unconfirmed |
-| 21309 | SPM 2500-6000TL-HU(EU) | SPH/SPM HU (8-10kW) | :material-help-circle:{ .dtc-unknown }&nbsp;Unconfirmed |
+| 21309 | SPM 2500-6000TL-HU(EU) | SPH/SPM HU (8-10kW) | :material-check-circle:{ .dtc-ok }&nbsp;Confirmed |
 | 5001 | MID 17-25KTL3-X; MID 20-30KTL3-X2; MID 25-30KTL3-X2 Pro/X2 Pro.E; MID 33-50KTL3-X2/X2 Pro/X2 Pro.E; MID 30-40KTL3-X; MID 33-36KTL3-X(Pro.E); MID 3-33KTL3-X3 | MID (15-25kW) | :material-check-circle:{ .dtc-ok }&nbsp;Confirmed |
 | 5002 | MOD 3-15KTL3-X; MOD 3-15KTL3-X2(Pro); MOD 12-20KTL3-X2; MOD 12-20KTL3-X2(E); MOD 3-33KTL3-X3 | MID (15-25kW) | :material-check-circle:{ .dtc-ok }&nbsp;Confirmed |
 | 5003 | MAC 30-70KTL3-X; MAC 15-36KTL3-XL; MAC 50-70KTL3-X2; MAC 30-36KTL3-XL2 | MID (15-25kW) | :material-help-circle:{ .dtc-unknown }&nbsp;Unconfirmed |
@@ -188,7 +188,7 @@ that model has, for most entries, never been verified against hardware. See
 | 30150 | Reserve | RW | UINT16 | - | 1 | - |
 | 30151 | Active power percentage derating | RW | UINT16 | % | 1 | Power limit percentage: [0,100], Default: 100 |
 | 30152 | Reserve | RW | UINT16 | - | 2 | - |
-| 30154 | Static active power limitation | RW | UINT16 | % | 1 | Power limit percent: [0,100], Default: 100, Actual active power is the less one, Not storage |
+| 30154 | Static active power limitation | RW | UINT16 | % | 1 | Power limit percent: [0,100], Default: 100, Actual active power is the less one, Not storage. On a MIN 3000TL-XH2, writes were refused (FC 06 and FC 16) through the SYN RJ45 port and accepted through the port labelled RS485, where it limited output only while 30100 was 1 ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)) |
 | 30155 | EPS offline enable | RW | UINT16 | - | 1 | 0: not enabled, 1: enable, Default: 0 |
 | 30156 | EPS offline frequency | RW | UINT16 | 0.01Hz | 1 | 0:50Hz, 1:60Hz, Default: 0 |
 | 30157 | EPS offline voltage | RW | UINT16 | - | 1 | Default: 0 — WIT/WIS: 0:230V 1:208V 2:240V 3:220V 4:127V 5:277V 6:254V; MOD-XH/MID-XH/MOD/MID-HU: 0:230V 1:208V 2:240V 3:220V; SPH/SPA: 0:230V 1:208V 2:240V; other models: not used |
@@ -198,7 +198,7 @@ that model has, for most entries, never been verified against hardware. See
 | 30162 | Power factor | RW | UINT16 | - | 1 | [0,2000] ∪ [18000,20000], Default: 20000, Actual PF = (set value - 10000) * 0.0001 |
 | 30163 | Reserve | RW | INT16 | % | 1 | - |
 | 30164 | Reserve (reactive power curve) | RW | UINT16 | - | 36 | - |
-| 30200 | Export Limitation Enable | RW | UINT16 | - | 1 | 0: not enabled, 1: single machine enable (meter), Default: 0. V2.04 adds 2: reserved, 3: external CT, 4: internal CT - 3/4 on some models only (commercial ES) |
+| 30200 | Export Limitation Enable | RW | UINT16 | - | 1 | 0: not enabled, 1: single machine enable (meter), Default: 0. V2.04 adds 2: reserved, 3: external CT, 4: internal CT - 3/4 on some models only (commercial ES). Writes refused (Illegal Function) on a MIN 3000TL-XH2 through its SYN RJ45 port ([#524](https://github.com/0xAHA/Growatt_ModbusTCP/issues/524)) |
 | 30201 | Export Limitation power Rate | RW | INT16 | % | 1 | [-100,100], Default: 0, Positive=backflow, negative=fair current |
 | 30202 | Export Limitation Failure power Rate | RW | UINT16 | % | 1 | [0,100], Default: 0. V2.04 name: export power limit percentage in failure; 30202-30203 are shared |
 | 30203 | EMS Communicating Failure Time | RW | UINT16 | S | 1 | [1,300], Default: 30. V2.04 name: communication failure time; the inverter keeps normal power for this long after communication fails |
@@ -213,7 +213,7 @@ that model has, for most entries, never been verified against hardware. See
 | 30212 | Active power S (V2.03) | RW | UINT16 | 0.1kW | 1 | [0, rated power/3], Default (V2.04): rated power/3 |
 | 30213 | Active power T (V2.03) | RW | UINT16 | 0.1kW | 1 | [0, rated power/3], Default (V2.04): rated power/3 |
 | 30214 | Single phase active power control enable (V2.03) | RW | UINT16 | - | 1 | 0: not enabled, 1: enable, Default: 0 |
-| 30215 | AC charge power max limitation (V2.03) | RW | UINT16 | 0.1kW | 1 | [0, rated power], Default: no limit — active only when 30410 is enabled. V2.04 range: [0,65535], 65535 = not limited |
+| 30215 | AC charge power max limitation (V2.03) | RW | UINT16 | 0.1kW | 1 | [0, rated power], Default: no limit — active only when 30410 is enabled. V2.04 range: [0,65535], 65535 = not limited. **0 is a 0 kW limit, not "no limit"**: confirmed by Growatt support for a WIT 100K-HU (V2.03), which charged at ~150-300 W with 30215 = 0 and ~4.2 kW with 30215 = 100 ([#349](https://github.com/0xAHA/Growatt_ModbusTCP/issues/349)) |
 | 30216 | AC charge power max limitation II (V2.04) | RW | UINT16 | 0.1kW | 1 | [0,65535], 65535 = not limited. The lower of 30215 and 30216 applies. Not stored |
 | 30217 | Reserve | RW | UINT16 | - | 33 | - |
 | 30250 | Diesel engine rated power (V2.03) | RW | UINT16 | 0.1kW | 1 | [0,10000], Default: inverter rated power |

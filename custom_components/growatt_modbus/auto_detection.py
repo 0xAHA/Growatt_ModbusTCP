@@ -528,7 +528,7 @@ DTC_REGISTRY: dict[int, DtcEntry] = {
     ),
     21309: DtcEntry(
         'SPM 2500-6000TL-HU(EU)', 'sph_8000_10000_hu',
-        ASSUMED, 'no device report; regional variant of 21304, which is confirmed on this profile',
+        CONFIRMED, 'SPM 6000TL-HU, firmware UL2.61, VPP V2.04, register scan #532',
     ),
 
     # -- SPA series — AC-coupled storage, NO solar DC inputs --
@@ -722,7 +722,7 @@ DTC_REGISTRY: dict[int, DtcEntry] = {
         'WIS 100K-AM; WIT 50-100K-H/HE/HU/A/AE/AU (incl. -US); '
         'WIT 28-55K-H/HE/HU/A/AE/AU-US L2',
         'wit_29900_50000tl3_xhu',
-        ASSUMED, 'interim — uses the 50K-XHU profile (4 PV strings + 8000-range battery); VPP 31200+ is not supported on 100K-HU, tracked in #349',
+        ASSUMED, 'interim — uses the 50K-XHU profile (4 PV strings + 8000-range battery); VPP 31200+ returned Illegal Function on 100K-HU firmware in July 2026 and answers after a firmware update (#349)',
     ),
     5601: DtcEntry(
         'WIT 29.9-50K-XHU', 'wit_29900_50000tl3_xhu',

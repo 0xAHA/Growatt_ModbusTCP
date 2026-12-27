@@ -333,6 +333,21 @@ WRITABLE_REGISTERS = {
         'signed': True,
         'desc': 'Export limit power rate (0–100%; 0=zero export, 100=full export). Negative values trigger WIT warning 401 fault state.'
     },
+    'static_active_power_limit': {
+        # VPP 30154, % of rated power, not stored. On a MIN 3000TL-XH2 wired to the RS485
+        # port it limited output only after Control Authority (30100) was set to 1; with
+        # 30100 at 0 the percentage was ignored (#524). Off by default for the same reason
+        # as control_authority: the authority it depends on takes the TOU schedule out of
+        # circuit (#373).
+        'label': 'Static Active Power Limit',
+        'disabled_by_default': True,
+        'register': 30154,
+        'scale': 1,
+        'valid_range': (0, 100),
+        'unit': '%',
+        'only_profiles': ['MIN_TL_XH2_3000_10000_V201'],
+        'desc': 'Output limit as a percent of rated power. Takes effect only while Control Authority (30100) is Enabled. Not stored.'
+    },
     'remote_power_control_enable': {
         # Off by default: a standing control_authority silently removes the TOU
         # schedule from circuit, and the loss shows up as cheap-rate charging that
@@ -530,8 +545,13 @@ WRITABLE_REGISTERS = {
         'register': 83,
         'scale': 1,
         'valid_range': (0, 80),
+        # The SPE 8000-12000 ES inherits this register from the SPF map, but 80 A is an
+        # SPF limit. An SPE 12000 ES offers 0-250 A for it on the inverter, and its register
+        # already held 115 and 120 - values the 80 A cap then refused to display (#516).
+        'valid_range_by_profile': {'SPE_8000_12000_ES': (0, 250)},
         'unit': 'A',
-        'desc': 'Generator charging current limit (0-80A, stored directly)'
+        'desc': 'Generator charging current limit (0-80A on SPF, 0-250A on SPE 8000-12000 ES, '
+                'stored directly)'
     },
     # Battery-type-dependent registers (special handling required)
     'bat_low_to_uti': {
@@ -731,6 +751,7 @@ WRITABLE_REGISTERS = {
     },
     'ac_charge_enable': {
         'register': 1092,
+        'skip_unchanged': True,
         'label': 'AC Charge Enable',
         'scale': 1,
         'valid_range': (0, 1),
@@ -782,6 +803,7 @@ WRITABLE_REGISTERS = {
     },
     'time_period_1_enable': {
         'register': 1102,
+        'skip_unchanged': True,
         'scale': 1,
         'valid_range': (0, 1),
         'options': {
@@ -809,6 +831,7 @@ WRITABLE_REGISTERS = {
     },
     'time_period_2_enable': {
         'register': 1105,
+        'skip_unchanged': True,
         'scale': 1,
         'valid_range': (0, 1),
         'options': {
@@ -836,6 +859,7 @@ WRITABLE_REGISTERS = {
     },
     'time_period_3_enable': {
         'register': 1108,
+        'skip_unchanged': True,
         'scale': 1,
         'valid_range': (0, 1),
         'options': {
@@ -849,35 +873,35 @@ WRITABLE_REGISTERS = {
     # Protocol V1.39 prints - set and read back on an SPH3600, #484)
     'batt_first_time_period_4_start': {'register': 1018, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Battery First period 4 start (hex-packed: hours*256+minutes)'},
     'batt_first_time_period_4_end':   {'register': 1019, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Battery First period 4 end (hex-packed: hours*256+minutes)'},
-    'batt_first_time_period_4_enable': {'register': 1020, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'desc': 'Enable Battery First period 4'},
+    'batt_first_time_period_4_enable': {'register': 1020, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'skip_unchanged': True, 'desc': 'Enable Battery First period 4'},
     'batt_first_time_period_5_start': {'register': 1021, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Battery First period 5 start (hex-packed: hours*256+minutes)'},
     'batt_first_time_period_5_end':   {'register': 1022, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Battery First period 5 end (hex-packed: hours*256+minutes)'},
-    'batt_first_time_period_5_enable': {'register': 1023, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'desc': 'Enable Battery First period 5'},
+    'batt_first_time_period_5_enable': {'register': 1023, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'skip_unchanged': True, 'desc': 'Enable Battery First period 5'},
     'batt_first_time_period_6_start': {'register': 1024, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Battery First period 6 start (hex-packed: hours*256+minutes)'},
     'batt_first_time_period_6_end':   {'register': 1025, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Battery First period 6 end (hex-packed: hours*256+minutes)'},
-    'batt_first_time_period_6_enable': {'register': 1026, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'desc': 'Enable Battery First period 6'},
+    'batt_first_time_period_6_enable': {'register': 1026, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'skip_unchanged': True, 'desc': 'Enable Battery First period 6'},
 
     # SPH GEN3 Grid First extended time slots 4-6 (registers 1027-1035, #484)
     'grid_first_time_period_4_start': {'register': 1027, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Grid First period 4 start (hex-packed: hours*256+minutes)'},
     'grid_first_time_period_4_end':   {'register': 1028, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Grid First period 4 end (hex-packed: hours*256+minutes)'},
-    'grid_first_time_period_4_enable': {'register': 1029, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'desc': 'Enable Grid First period 4'},
+    'grid_first_time_period_4_enable': {'register': 1029, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'skip_unchanged': True, 'desc': 'Enable Grid First period 4'},
     'grid_first_time_period_5_start': {'register': 1030, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Grid First period 5 start (hex-packed: hours*256+minutes)'},
     'grid_first_time_period_5_end':   {'register': 1031, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Grid First period 5 end (hex-packed: hours*256+minutes)'},
-    'grid_first_time_period_5_enable': {'register': 1032, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'desc': 'Enable Grid First period 5'},
+    'grid_first_time_period_5_enable': {'register': 1032, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'skip_unchanged': True, 'desc': 'Enable Grid First period 5'},
     'grid_first_time_period_6_start': {'register': 1033, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Grid First period 6 start (hex-packed: hours*256+minutes)'},
     'grid_first_time_period_6_end':   {'register': 1034, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'desc': 'Grid First period 6 end (hex-packed: hours*256+minutes)'},
-    'grid_first_time_period_6_enable': {'register': 1035, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'desc': 'Enable Grid First period 6'},
+    'grid_first_time_period_6_enable': {'register': 1035, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'skip_unchanged': True, 'desc': 'Enable Grid First period 6'},
 
     # SPH GEN3 Grid First extended time slots 7-9 (registers 1080-1088)
     'grid_first_time_period_7_start': {'register': 1080, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'label': 'Grid First Period 1 Start', 'desc': 'Grid First period 1 start (hex-packed: hours*256+minutes)'},
     'grid_first_time_period_7_end':   {'register': 1081, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'label': 'Grid First Period 1 End', 'desc': 'Grid First period 1 end (hex-packed: hours*256+minutes)'},
-    'grid_first_time_period_7_enable': {'register': 1082, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'label': 'Grid First Period 1 Enable', 'desc': 'Enable Grid First period 7'},
+    'grid_first_time_period_7_enable': {'register': 1082, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'skip_unchanged': True, 'label': 'Grid First Period 1 Enable', 'desc': 'Enable Grid First period 7'},
     'grid_first_time_period_8_start': {'register': 1083, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'label': 'Grid First Period 2 Start', 'desc': 'Grid First period 2 start (hex-packed: hours*256+minutes)'},
     'grid_first_time_period_8_end':   {'register': 1084, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'label': 'Grid First Period 2 End', 'desc': 'Grid First period 2 end (hex-packed: hours*256+minutes)'},
-    'grid_first_time_period_8_enable': {'register': 1085, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'label': 'Grid First Period 2 Enable', 'desc': 'Enable Grid First period 8'},
+    'grid_first_time_period_8_enable': {'register': 1085, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'skip_unchanged': True, 'label': 'Grid First Period 2 Enable', 'desc': 'Enable Grid First period 8'},
     'grid_first_time_period_9_start': {'register': 1086, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'label': 'Grid First Period 3 Start', 'desc': 'Grid First period 3 start (hex-packed: hours*256+minutes)'},
     'grid_first_time_period_9_end':   {'register': 1087, 'scale': 1, 'valid_range': (0, 5947), 'unit': '', 'label': 'Grid First Period 3 End', 'desc': 'Grid First period 3 end (hex-packed: hours*256+minutes)'},
-    'grid_first_time_period_9_enable': {'register': 1088, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'label': 'Grid First Period 3 Enable', 'desc': 'Enable Grid First period 9'},
+    'grid_first_time_period_9_enable': {'register': 1088, 'scale': 1, 'valid_range': (0, 1), 'options': {0: 'Disabled', 1: 'Enabled'}, 'skip_unchanged': True, 'label': 'Grid First Period 3 Enable', 'desc': 'Enable Grid First period 9'},
 
     # MIN TL-X / TL-XH / MIC: fallback output power cap when export limitation control fails
     'export_limit_failed_power_rate': {
@@ -953,9 +977,9 @@ WRITABLE_REGISTERS = {
             2: 'Grid First',
         },
         'only_profiles': ['SPA_3000_6000_TL_BL'],
-        'disabled_by_default': True,
         'skip_unchanged': True,
-        'desc': 'Priority mode (holding 1044) - write read back on SPA (#510), effect not yet observed',
+        'desc': 'Priority mode (holding 1044) - write read back and Battery First charging '
+                'observed on SPA (#510)',
     },
     'off_grid_discharge_stopped_soc': {
         'register': 3037,
@@ -1227,6 +1251,7 @@ VPP_CONTROL_AVAILABILITY_FLAG = {
     'control_authority': 'vpp_control_authority_available',               # 30100
     'vpp_export_limit_enable': 'vpp_export_limit_available',              # 30200
     'vpp_export_limit_power_rate': 'vpp_export_limit_available',          # 30201
+    'static_active_power_limit': 'vpp_static_power_limit_available',      # 30154
     'remote_power_control_enable': 'vpp_remote_power_available',          # 30407
     'remote_power_control_charging_time': 'vpp_remote_power_available',   # 30408
     'remote_charge_and_discharge_power': 'vpp_remote_power_available',    # 30409
@@ -1259,12 +1284,17 @@ SENSOR_DEVICE_MAP = {
     # Inverter device - system health and status
     DEVICE_TYPE_INVERTER: {
         'status', 'last_update', 'fault_code', 'warning_code', 'derating_mode',
+        'real_output_power_percent',  # WIT input 101 (#522)
+        # Storage-range system fault words, input 1001-1008 (SPH-TL3, #518)
+        'storage_fault_word_0', 'storage_fault_word_1', 'storage_fault_word_2',
+        'storage_fault_word_3', 'storage_fault_word_4', 'storage_fault_word_5',
+        'storage_fault_word_6', 'storage_fault_word_7',
         # Inverter RTC. Not register-driven like the rest - see sensor.py - but it still
         # needs a device assignment, and it belongs with the sync button on the inverter.
         'inverter_clock',
         # VPP Control State, derived from 30100/30407/30409 - see sensor.py (#481).
         'vpp_control_state',
-        'inverter_temp', 'ipm_temp', 'boost_temp', 'dcdc_temp',
+        'inverter_temp', 'ipm_temp', 'boost_temp', 'dcdc_temp', 'dcdc_temp_b',
         'battery_derating_mode',  # Battery-related status on inverter
         # SPF Off-Grid fan speeds
         'inverter_fan_speed',
@@ -1364,6 +1394,8 @@ SENSOR_DEVICE_MAP = {
         'battery_module_rated_voltage', 'battery_module_rated_capacity',
         # Maximum allowable charge / discharge power (VPP 31210-31213), #507
         'battery_max_charge_power', 'battery_max_discharge_power',
+        # BMS cell temperatures, MOD TL3-XH/HU input 3191-3192 (#517)
+        'bms_cell_temp_avg', 'bms_cell_temp_max', 'bms_cell_temp_min',
         # Full-charge capacity per cluster (VPP 31219 / 31319), #482
         'battery2_full_charge_capacity',
         # SPF Off-Grid AC charge/discharge energy
@@ -1440,6 +1472,20 @@ def get_device_type_for_sensor(sensor_key: str) -> str:
 # ============================================================================
 # CONTROL ENTITY DEVICE MAPPING
 # ============================================================================
+
+def control_config_for_profile(control_config: dict, register_map_name) -> dict:
+    """The control's config as it applies to one register map.
+
+    A WRITABLE_REGISTERS entry is shared by every map that has the register, so a limit
+    written for one family reaches every other map that inherits the address. An entry
+    can carry `valid_range_by_profile` to give a named map its own range (#516). The
+    shared entry is never modified; a copy is returned when an override applies.
+    """
+    override = control_config.get('valid_range_by_profile', {}).get(register_map_name)
+    if override is None:
+        return control_config
+    return {**control_config, 'valid_range': override}
+
 
 def control_is_blocked(control_config: dict, data) -> bool:
     """Is this control's register currently unsettable because of another register?
@@ -1559,9 +1605,10 @@ ENTITY_CATEGORY_MAP = {
         'ac_voltage_rs', 'ac_voltage_st', 'ac_voltage_tr',
         'ac_current_r', 'ac_current_s', 'ac_current_t',
         'battery_voltage', 'battery_current', 'battery_temp',
-        'inverter_temp', 'ipm_temp', 'boost_temp', 'dcdc_temp',
+        'inverter_temp', 'ipm_temp', 'boost_temp', 'dcdc_temp', 'dcdc_temp_b',
         'buck1_temp', 'buck2_temp',
         'fault_code', 'warning_code', 'derating_mode', 'battery_derating_mode',
+        'real_output_power_percent',
         'mppt_fan_speed', 'inverter_fan_speed',
         'ntognd_detect', 'nonstd_vac_enable', 'enable_spec_set', 'fast_mppt_enable',
         'ac_couple_enable', 'gen_port_device_type',

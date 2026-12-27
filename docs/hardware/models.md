@@ -37,13 +37,13 @@ When you add the integration, it attempts to identify your inverter automaticall
 | **SPE 8000-12000 ES** | 8–12 kW | 2 | VPP-like | Model name | ✅ | Peak shaving, parallel operation |
 | **SPH 3000-6000** | 3–6 kW | 2 | VPP + Legacy | Model name | ✅ | Grid First export collapsing at dusk while status reads PV On-Grid was a firmware fault on RA1.0 (RAAA191904); Growatt's update to RAAa919486 fixed it. The update also adds the VPP registers (DTC 3501) ([#476](https://github.com/0xAHA/Growatt_ModbusTCP/issues/476)) |
 | **SPH 7000-10000** | 7–10 kW | 2 | VPP + Legacy | Model name | ✅ | |
-| **SPH/SPM 8000-10000 HU** | 8–10 kW | 3 | VPP + Legacy | DTC | ⚠️ | BMS monitoring (SOH, cell voltages). Also used for the SPM 3000-6000TL-HU (DTC 21304, confirmed) and its regional variants 21305, 21308, 21309 (unconfirmed) |
+| **SPH/SPM 8000-10000 HU** | 8–10 kW | 3 | VPP + Legacy | DTC | ⚠️ | BMS monitoring (SOH, cell voltages). Also used for the SPM 3000-6000TL-HU (DTC 21304 and 21309, confirmed) and its regional variants 21305 and 21308 (unconfirmed) |
 
 ### Single-Phase Off-Grid
 
 | Model | Range | PV Strings | VPP Support | Auto-detect | Tested | Notes |
 |-------|-------|-----------|-------------|-------------|--------|-------|
-| **SPF 3000-6000 ES PLUS** | 3–6 kW | 2 | Off-grid protocol | Manual | ✅ | No grid export; grid = AC input only |
+| **SPF 3000-6000 ES PLUS** | 3–6 kW | 2 | Off-grid protocol | Manual; DTC 20105 | ✅ | No grid export; grid = AC input only. Also used for the original **SPF 5000 ES** (not ES Plus), which reports DTC 20105 at holding register 43 and is auto-detected - confirmed on firmware 067.02/068.02 ([#444](https://github.com/0xAHA/Growatt_ModbusTCP/issues/444)) |
 
 ### Three-Phase
 
@@ -52,6 +52,7 @@ When you add the integration, it attempts to identify your inverter automaticall
 | **MID 15000-25000TL3-X** | 15–25 kW | 2 | No | VPP + Legacy | Model name | ⚠️ | Grid-tied |
 | **MOD 6000-15000TL3-X** | 6–15 kW | 3 | No | VPP + Legacy | DTC 5400 | ⚠️ | Grid-tied; grid flow sensors require Growatt smart meter (GOSS-W / SPM-S) |
 | **MOD 6000-15000TL3-XH** | 6–15 kW | 3 | Yes | VPP + Legacy | DTC 5400 | ✅ | Battery monitoring only (control pending) |
+| **MOD 3-15KTL3-HU** | 3–15 kW | 3 | Yes | VPP + Legacy | DTC 5401 | ✅ | Uses the MOD TL3-XH profile ([#228](https://github.com/0xAHA/Growatt_ModbusTCP/issues/228)). Leave "I have an Off-Grid (SPF) inverter" unticked during setup |
 | **SPA-TL3 4000-10000** | 4–10 kW | None | Yes | VPP + Legacy | DTC 3725 | ✅ | AC-coupled storage only — no PV DC inputs. Shares the SPH-TL3 register map |
 | **SPH-TL3 3000-10000** | 3–10 kW | 2 | Yes | VPP + Legacy | DTC | ✅ | Tested: SPH 8000TL3 BH-UP |
 | **TL3-S 3000-15000** | 3–15 kW | 2 | No | Legacy only | DTC 2049 | ✅ | Grid-tied. Tested on firmware DH1.0 (#299) and dhaa01 (#432) - dhaa01 refuses reads over 50 registers, which the profile now allows for. Before v2.0.8, Energy Today showed string 2 only, Energy Total wrapped at 6553.6 kWh, and phase voltage/current were shifted by one phase ([#508](https://github.com/0xAHA/Growatt_ModbusTCP/issues/508)) |
@@ -267,7 +268,7 @@ If auto-detection fails (or you want to override), choose based on:
 |-------------|-----------|---------|-------|------|
 | MID 15000-25000TL3-X | 2 | No | 15–25 kW | Grid-tied only |
 | MOD 6000-15000TL3-X | 3 | No | 6–15 kW | Grid-tied only; grid flow sensors require smart meter |
-| MOD 6000-15000TL3-XH | 3 | Yes | 6–15 kW | Hybrid with battery |
+| MOD 6000-15000TL3-XH | 3 | Yes | 6–15 kW | Hybrid with battery, including the MOD 3-15KTL3-HU |
 | SPA-TL3 (AC Storage, 3-Phase) 4-10kW | None | Yes | 4–10 kW | AC-coupled battery storage only (no PV inputs) |
 | SPH-TL3 3000-10000 | 2 | Yes | 3–10 kW | Hybrid with battery |
 | WIT 4000-15000TL3 | 2 | Yes | 4–15 kW | Hybrid, advanced VPP control |

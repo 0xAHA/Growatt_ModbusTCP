@@ -299,7 +299,7 @@ def test_the_wit_profiles_map_the_register_the_read_path_looks_up():
     maps = importlib.import_module("growatt_under_test.profiles").REGISTER_MAPS
 
     for name, profile in maps.items():
-        if not profile.get("grid_flow_from_meter_only"):
+        if not profile.get("grid_flow_from_meter_only") or not name.startswith("WIT_"):
             continue
         holding = profile.get("holding_registers", {})
         named = [addr for addr, info in holding.items()
@@ -323,6 +323,29 @@ def test_the_wit_profiles_declare_what_the_derivation_relies_on():
     for name, profile in wit.items():
         assert profile.get("grid_flow_from_meter_only") is True, name
 
+    # The SPA is the one other profile: CT1 is its grid measurement and it cannot run
+    # without it, and the estimate leaves out the AC-coupled inverter on CT2 (#510). It
+    # maps no MeterLink, so a 0/0 there takes the profile rule - a balanced grid.
     others = [name for name, m in maps.items()
               if not name.startswith("WIT_") and m.get("grid_flow_from_meter_only")]
-    assert not others, others
+    assert others == ["SPA_3000_6000_TL_BL"], others
+
+
+def test_a_balanced_spa_is_not_its_ac_coupled_inverter_as_import():
+    """#510: CT1 0/0, 500 W from the Solis on CT2, 200 W from the battery, 700 W load.
+    The estimate has no CT2 term and published 500 W of import; CT1 says the grid is 0."""
+    data = _Data(power_to_grid=0.0, power_to_user=0.0, pv_total_power=0.0,
+                 extra_inverter_power=500.0, discharge_power=200.0, charge_power=0.0,
+                 power_to_load=700.0, grid_flow_from_meter_only=True)
+    assert signed_grid_power(data) == 0.0
+
+
+def test_the_spa_profile_declares_ct1_as_its_only_grid_source():
+    import importlib
+    import sys
+
+    sys.path.insert(0, "tests")
+    maps = importlib.import_module("growatt_under_test.profiles").REGISTER_MAPS
+    assert maps["SPA_3000_6000_TL_BL"].get("grid_flow_from_meter_only") is True
+    # The SPH-TL3 map shares the SPA's holding layout but has its own PV; not covered.
+    assert not maps["SPH_TL3_3000_10000"].get("grid_flow_from_meter_only")

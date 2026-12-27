@@ -463,7 +463,7 @@
 | 1036 | --- | --- | --- | --- |
 | 1037 | bCTMode | Use the CTMode to Choose RFCT \ Cable CT\METER | W |
 | 1038 | CTAdjust | CTAdjust enable | W |
-| 1044 | Priority | ForceChrEn/ForceD ischrEn Load first/bat first /grid first | R. A SPA3000TL-BL read 0/1/0 as Load/Battery/Load First were set in Shine (#510); FC06 writes of 1 and 0 then read back (one earlier write of 1 did not persist) |
+| 1044 | Priority | ForceChrEn/ForceD ischrEn Load first/bat first /grid first | R. A SPA3000TL-BL read 0/1/0 as Load/Battery/Load First were set in Shine (#510); FC06 writes of 1 and 0 then read back (one earlier write of 1 did not persist). A later write of 1 inside an enabled Battery First window made the battery charge, and enabling Battery First period 1 alone moved 1044 to 1 |
 | 1045 | Reserve |  |  |
 | 1046 | Reserve |  |  |
 | 1047 | AgingTestS tep Cmd | Command for aging test |  |
@@ -863,10 +863,10 @@ sleep both disabled. Which change caused that is not established.
 | 98 | P Bus Voltage | P-Bus inside voltage | 0.1V | |
 | 99 | N Bus Voltage | N-Bus inside voltage | 0.1V | |
 | 100 | IPF | Inverter output power factor | — | 0–20000 |
-| 101 | RealOPPercent | Real output power percent | 1% | |
+| 101 | RealOPPercent | Real output power percent | 1% | Actual output, not the setpoint: on a WIT 15K-HU it tracked AC power / rated power and moved 59-68% under a fixed 68% VPP setpoint ([#522](https://github.com/0xAHA/Growatt_ModbusTCP/issues/522)) |
 | 102 | OPFullwatt H | Output max power limit (high) | 0.1W | 32-bit pair with reg 103 |
 | 103 | OPFullwatt L | Output max power limit (low) | 0.1W | |
-| 104 | DeratingMode | Derating mode | — | 0=None,1=PV,3=Vac,4=Fac,5=Tboost,6=Tinv,7=Control,9=OverBackByTime |
+| 104 | DeratingMode | Derating mode | — | 0=None,1=PV,3=Vac,4=Fac,5=Tboost,6=Tinv,7=Control,9=OverBackByTime. The V1.39 appendix lists 0-21 (`DERATING_CODES` in const.py). **Undocumented 107** seen on a WIT 15K-HU only while VPP remote control was on, and **undocumented 129** only while Growatt support were troubleshooting the same unit - observations, not definitions ([#522](https://github.com/0xAHA/Growatt_ModbusTCP/issues/522)) |
 | 105 | Fault Maincode | Inverter fault main code | — | |
 | 106 | Reserved | — | — | |
 | 107 | Fault Subcode | Inverter fault sub code | — | |
@@ -1136,7 +1136,7 @@ sleep both disabled. Which change caused that is not established.
 | 999 | SystemCmd | M3 to DSP system command | — | |
 | *Ninth group — Storage power (1000–1249)* | | | | |
 | 1000 | uwSysWorkMode | System work mode | — | 0x00=Waiting, 0x01=Self-test, 0x02=Reserved, 0x03=Fault, 0x04=Updating, 0x05=PV On-Grid, 0x06=Bat On-Grid, 0x07=PV+Bat Off-Grid, 0x08=Bat Off-Grid |
-| 1001 | Systemfault word0 | System fault word 0 | — | See Hybrid fault table |
+| 1001 | Systemfault word0 | System fault word 0 | — | See Hybrid fault table (not in our documents). 1001-1008 published raw in hex on SPH-TL3; during Error 428 an SPH 10000TL3 read 1003 = 0x0080, 1005 = 0x0020, 1006 = 0x1000 while Fault Code (105) stayed 0, and 1008 read 0x0C00 in normal operation (#518) |
 | 1002 | Systemfault word1 | System fault word 1 | — | |
 | 1003 | Systemfault word2 | System fault word 2 | — | |
 | 1004 | Systemfault word3 | System fault word 3 | — | |
@@ -1341,7 +1341,7 @@ sleep both disabled. Which change caused that is not established.
 | 2038 | Vac1 | SPA R-phase grid voltage | 0.1V | |
 | 2039 | Iac1 | SPA R-phase grid output current | 0.1A | |
 | 2040 | Pac1 H | SPA R-phase grid output apparent power (high) | 0.1VA | |
-| 2041 | Pac1 L | SPA R-phase grid output apparent power (low) | 0.1VA | |
+| 2041 | Pac1 L | SPA R-phase grid output apparent power (low) | 0.1VA | SPA3000TL-BL: 2205.9 VA against Vac1 x Iac1 = 2158.6 VA; 2748.8 VA against 2729.8 W active under a kettle load ([#510](https://github.com/0xAHA/Growatt_ModbusTCP/issues/510)) |
 | 2042–2052 | Reserved | Reserved | — | |
 | 2053 | Eac today H | SPA today generate energy (high) | 0.1kWh | |
 | 2054 | Eac today L | SPA today generate energy (low) | 0.1kWh | |
@@ -1360,7 +1360,7 @@ sleep both disabled. Which change caused that is not established.
 | 2100 | RemoteCtrlEn | Remote control enable | — | 0=Load First, 1=Bat First, 2=Grid |
 | 2101 | RemoteCtrlPower | Remotely set power | — | |
 | 2102 | Extra AC Power to grid H | Extra inverter AC power to grid (high) | — | SPA |
-| 2103 | Extra AC Power to grid L | Extra inverter AC power to grid (low) | — | SPA. CT2: a SPA3000TL-BL read 0 at night and 1600-1800 in daylight with the clamp on a second inverter's output, also while shut down (#510). Unit and scale not documented; the integration uses 0.1 W, as Pac |
+| 2103 | Extra AC Power to grid L | Extra inverter AC power to grid (low) | — | SPA. CT2: a SPA3000TL-BL read 0 at night and 1600-1800 in daylight with the clamp on a second inverter's output, also while shut down (#510). Unit and scale not documented; the integration uses 0.1 W, as Pac. That scale agrees with the second inverter's own reading to within a few percent at 1.5-2 kW (fixed offset of about +50-120 W, not a ratio; #510) |
 | 2104 | Eextra_today H | Extra inverter power to user today (high) | 0.1kWh | SPA |
 | 2105 | Eextra_today L | Extra inverter power to user today (low) | 0.1kWh | SPA |
 | 2106 | Eextra_total H | Extra inverter power to user total (high) | 0.1kWh | SPA |
@@ -1590,7 +1590,7 @@ sleep both disabled. Which change caused that is not established.
 | 3174 | Ibb | BUCK-BOOST current | 0.1A | |
 | 3175 | Illc | LLC current | 0.1A | |
 | 3176 | TempA | Temperature A | 0.1C | |
-| 3177 | TempB | Temperature B | 0.1C | |
+| 3177 | TempB | Temperature B | 0.1C | Mapped as DC-DC Temperature B on MOD/MID TL3-XH. MOD 10KTL3-HU (#517): ShineTools "Temperature A / B" = 0.0 / 20.9 °C, 3176 / 3177 = 0 / 210 minutes later; 3177 = 21.0 °C against 3191 = 23.7 °C, so it is not the cell average |
 | 3178 | Pdischr H | Discharge power (high) | 0.1W | |
 | 3179 | Pdischr L | Discharge power (low) | 0.1W | |
 | 3180 | Pchr H | Charge power (high) | 0.1W | |
@@ -1604,9 +1604,9 @@ sleep both disabled. Which change caused that is not established.
 | 3188 | Vbus2 | Lower BUS voltage | 0.1V | |
 | 3189 | BmsMaxVoltCellNo | BMS max voltage cell number | — | |
 | 3190 | BmsMinVoltCellNo | BMS min voltage cell number | — | |
-| 3191 | BmsBatteryAvgTemp | BMS battery average temperature | — | |
-| 3192 | BmsMaxCellTemp | BMS max cell temperature | 0.1C | |
-| 3193 | BmsBatteryAvgTemp2 | BMS battery average temperature (2) | 0.1C | |
+| 3191 | BmsBatteryAvgTemp | BMS battery average temperature | — | 0.1 °C on a MOD 10KTL3-HU with APX: 20.3 / 19.1 / 22.6 °C at three operating points, always between 3193 and 3192; all of 3189-3195 read 0 with the BMS asleep (#517). It is the midpoint (max + min) / 2, not a mean: within 0.1 °C of (3192 + 3193) / 2 at all three MOD readings, and of the BMS's own min/max on a WIT 15K-HU (DTC 5603, JK BMS, Pylon LV CAN) at three readings: 22.8/21.4/23.2 vs 22.70/21.45/23.25. On that WIT 3192, 3218 and 31224 held a stale 17.1 °C and 3193 read 0 |
+| 3192 | BmsMaxCellTemp | BMS max cell temperature | 0.1C | Confirmed as the maximum on the same unit (#517) |
+| 3193 | BmsBatteryAvgTemp2 | BMS battery average temperature (2) | 0.1C | Label looks garbled. Mapped on MOD TL3-XH/HU as the **minimum cell temperature** (#517): below 3191 at five readings on a MOD 10KTL3-HU, with 3191 equal to (3192 + 3193) / 2 within 0.15 °C every time. No Growatt app shows a minimum to compare with. Reads 0 on the WIT 15K-HU, where it is not mapped |
 | 3194 | BmsMaxCellTemp2 | BMS max cell temperature (2) | — | |
 | 3195 | BmsBatteryAvgTemp3 | BMS battery average temperature (3) | — | |
 | 3196 | BmsMaxSOC | BMS max SOC | 1% | |

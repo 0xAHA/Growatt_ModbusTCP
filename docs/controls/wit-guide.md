@@ -545,6 +545,33 @@ your WIT ignores the percentage, that is the thing to try. It has not been check
 WIT models. The demand-management registers are stored in EEPROM, so set the limit when you
 need it rather than adjusting it on a timer.
 
+**Charge accepted but the battery barely charges.** On a second WIT 100K-HU, remote control
+did nothing at all until a firmware update: 30099 read 0 and 30474 stayed at 0. After the
+update, 30099 read 203 and 30474 followed the setpoint, but the battery still charged at only
+150-300 W. The cause was holding **30215** (AC charge power max limitation, 0.1 kW), which
+read **0**. The protocol gives its default as "no limit" without saying which value means
+that, but Growatt support confirmed that 0 is a **0 kW** limit. With 30215 = 100 (10 kW), a
++5 % command charged at about 4.2 kW, with 30410 at either 1 or 2
+([#349](https://github.com/0xAHA/Growatt_ModbusTCP/issues/349)). If 30474 follows your
+setpoint but grid charging doesn't, read 30215. It is stored in EEPROM, so write it once
+rather than from an automation.
+
+**Charging stops at a fixed ceiling.** 30215 also caps charging when it isn't 0. On the same
+100K, larger commands stopped at about 10 kW with 30215 = 100 (10.0 kW). With 30215 raised to
+150, a +15 % command charged at 14.7 kW. Input 31210-31211 (the battery's maximum allowable
+charge power) read 119.6 kW at the time, so the battery wasn't the limit. To charge faster,
+raise both the command and 30215. Set 30215 once, to the highest rate you'll use.
+
+**Firmware updates.** Both 100K owners above got remote control working only after a firmware
+update. One updated from a USB drive with a package from their installer, who said it was
+prepared for that unit. The other used Growatt's installer portal. That owner's updates through
+the datalogger had kept failing for a year, and went through once nothing was polling the
+datalogger ([#349](https://github.com/0xAHA/Growatt_ModbusTCP/issues/349)). That was
+another tool, not this integration, but if you connect through the datalogger, **disable
+the integration entry while an update runs** and enable it again afterwards. Get firmware
+from your installer or Growatt support, not from another owner: packages can be specific to
+the unit.
+
 ---
 
 ## Common Problems and Solutions

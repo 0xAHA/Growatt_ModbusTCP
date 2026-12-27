@@ -36,6 +36,11 @@ SPF_3000_6000_ES_PLUS = {
     'description': 'Off-grid solar inverter with battery storage and AC charging (3-6kW)',
     'notes': 'Uses 0-97 register range. Off-grid system with AC input, battery, and load output. No grid export.',
     'offgrid_protocol': True,
+    # The off-grid protocol has no grid-import counter. Grid energy is split by where it
+    # goes: AC charge (56-59) into the battery, AC discharge (64-67) through to the loads.
+    # ShinePhone's "Imported from Grid" is their sum - matched to 0.1 kWh on today and
+    # total at two operating points, with both counters moving between them (#523).
+    'grid_import_from_ac_energy': True,
     'input_registers': {
         # System Status
         0: {'name': 'inverter_status', 'scale': 1, 'unit': '', 'desc': '0=Standby, 1=No Use, 2=Discharge, 3=Fault, 4=Flash, 5=PV Charge, 6=AC Charge, 7=Combine Charge, 8=Combine Charge+Bypass, 9=PV Charge+Bypass, 10=AC Charge+Bypass, 11=Bypass, 12=PV Charge+Discharge'},
@@ -136,10 +141,9 @@ SPF_3000_6000_ES_PLUS = {
         66: {'name': 'ac_discharge_energy_total_high', 'scale': 1, 'unit': '', 'pair': 67, 'desc': 'AC discharge energy total (HIGH word)'},
         67: {'name': 'ac_discharge_energy_total_low', 'scale': 1, 'unit': '', 'pair': 66, 'combined_scale': 0.1, 'combined_unit': 'kWh', 'desc': 'AC discharge energy total (LOW word)'},
 
-        # Battery Current (only measured during AC charging on SPF)
-        # Note: SPF hardware limitation - no general battery current sensor
-        # Named battery_current (not ac_charge_battery_current) for battery_current sensor compatibility
-        68: {'name': 'battery_current', 'scale': 0.1, 'unit': 'A', 'desc': 'Battery current (SPF: only shows current during AC charging, 0 otherwise)'},
+        # ACChrCurr, "AC charge battery current" in the off-grid protocol. Not battery
+        # current: 0 while discharging, and on an SPE it did not follow AC charging (#530).
+        68: {'name': 'ac_charge_battery_current', 'scale': 0.1, 'unit': 'A', 'desc': 'AC charge battery current (ACChrCurr)'},
         69: {'name': 'ac_discharge_power_high', 'scale': 1, 'unit': '', 'pair': 70, 'desc': 'AC discharge power (HIGH word)'},
         70: {'name': 'ac_discharge_power_low', 'scale': 1, 'unit': '', 'pair': 69, 'combined_scale': 0.1, 'combined_unit': 'W', 'desc': 'AC discharge power (LOW word)'},
 
@@ -163,6 +167,14 @@ SPF_3000_6000_ES_PLUS = {
         # Generator Power and Voltage (16-bit single registers)
         96: {'name': 'generator_power', 'scale': 1, 'unit': 'W', 'desc': 'Current generator power output'},
         97: {'name': 'generator_voltage', 'scale': 0.1, 'unit': 'V', 'desc': 'Current generator voltage'},
+
+        # BMS_BatteryCurr, BMS average current, signed, + charging (#530). Read on its own
+        # ('optional_read') so a unit without it cannot fail the poll. Negative scale turns
+        # it into this integration's convention, + discharging. On an SPE 8000-12000 ES it
+        # matched a JK BMS within 1-4 %: -7.2 vs -7.12 A, -0.9 vs -0.97 A, +38.3 vs +38.52 A.
+        205: {'name': 'battery_current', 'scale': -0.1, 'unit': 'A', 'signed': True,
+              'optional_read': True,
+              'desc': 'Battery current from the BMS (BMS_BatteryCurr); + discharging after scaling'},
     },
     'holding_registers': {
         # System Control

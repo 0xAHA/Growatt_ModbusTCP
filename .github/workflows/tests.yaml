@@ -22,8 +22,13 @@ jobs:
         with:
           python-version: "3.12"
 
+      # pymodbus pinned to the version Home Assistant pins for every install
+      # (homeassistant/package_constraints.txt), so the tests run what users run.
+      # Unpinned, a new pymodbus release changes the suite on its own: 3.17.0 moved
+      # pymodbus.framer.rtu and made the sync TCP client run on an async client.
+      # Bump this when Home Assistant bumps its pin.
       - name: Install dependencies
-        run: pip install pytest pymodbus pyserial
+        run: pip install pytest pymodbus==3.13.1 pyserial
 
       - name: Run tests
         run: pytest tests/ -v
@@ -50,9 +55,10 @@ jobs:
       # pymodbus and pyserial are the integration's own manifest.json requirements.
       # Home Assistant installs those itself at runtime, but the test harness does not —
       # so without them config_flow.py fails at `import serial` and every test dies with
-      # a bare "Import error" from HA's platform loader.
+      # a bare "Import error" from HA's platform loader. pymodbus is pinned to Home
+      # Assistant's own constraint - see the unit-test job.
       - name: Install Home Assistant test harness
-        run: pip install pytest-homeassistant-custom-component==0.13.316 pymodbus pyserial
+        run: pip install pytest-homeassistant-custom-component==0.13.316 pymodbus==3.13.1 pyserial
 
       - name: Run tests
         run: pytest tests_ha/ -v

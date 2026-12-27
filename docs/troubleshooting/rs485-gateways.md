@@ -280,6 +280,31 @@ than the 60 s the other entries wait. They then skipped polls with `Modbus bus b
 take several timeouts on a model that reads many register blocks, so keep the entry's
 **timeout** short, a few seconds, on a shared adapter.
 
+**A sleeping or waking inverter gives the bus up sooner (v2.0.9-b2 or later).** A poll
+now ends at the first register block that gets no reply at all, if that block normally
+answers and nothing else has answered in that poll, as when the inverter has gone to sleep.
+While an inverter is waking up after being unreachable, a poll ends at the first silent
+block whatever answered before it. One MOD TL3-X waking at dawn answered its live data and
+then ignored its settings reads for over a minute, holding the bus for 91.5 s, and stayed
+half-awake for about nine minutes after that
+([#515](https://github.com/0xAHA/Growatt_ModbusTCP/issues/515)). From v2.0.9-b3 the waking
+state lasts until a poll gets through with no silent block, or 15 minutes after the
+inverter first answers, whichever comes first. The live data from a cut-short poll is still
+published, and the rest is read on a later poll. A Modbus error reply counts as an answer,
+so an inverter rejecting an address it does not have is not cut short. Writes are not part
+of a poll: a write made while the other inverter is waking waits for the bus, then runs in
+full.
+
+From v2.0.9-b5, a write to the inverter that is itself still waking skips its optional
+reads beforehand: the check that the value is already set and, on MOD, the read of
+holding 2. On the same MOD TL3-X each of those timed out at 12 s before the write was sent.
+The write and its read-back still run. Holding 2 uses the last value read since Home
+Assistant started.
+
+From v2.0.9-b6, the model, serial and firmware are read on the first poll
+after waking ends, not while the inverter is still waking. Half-way through waking, the
+same MOD TL3-X returned its firmware as `xx1.0`; read once awake it was `DL1.0`.
+
 ### WIT: every unit answers on address 1, whatever ShineTools says
 
 Sharing a bus depends on each inverter having its own Modbus address. **On the WIT HU15 the
@@ -329,6 +354,26 @@ Two consequences worth knowing:
 - **A slow or failing inverter slows the others**, because they wait for the bus. If one entry is much worse than the rest, disable it and see whether the others recover — that isolates the problem device quickly.
 
 Raising the scan interval is the main lever here, exactly as it is for a single unit.
+
+---
+
+## High CPU while the inverter is off
+
+Reported in [#529](https://github.com/0xAHA/Growatt_ModbusTCP/issues/529): a MIN on a USB
+RS485 adapter held a CPU core at 95-98% for hours after the inverter powered down at night.
+Disabling the integration did not stop it; only a restart did.
+
+The likely cause is noise. With the inverter off, nothing drives the A/B lines, and some
+adapters read the floating bus as a steady stream of random bytes. The Modbus library
+waited for a valid reply in that stream with no time limit.
+
+From **v2.0.9-b6**, a serial read gives up after twice the configured timeout, or once more
+bytes have arrived than any Modbus reply can hold. The read then fails like any other
+timeout. The first time this happens, the log gets one warning:
+`giving up on a reply ... usually noise on an idle RS485 bus`.
+
+**Bias resistors** on the adapter hold an idle bus in a defined state, so a dead bus reads as
+silence instead of noise. Some adapters have them built in or on a switch or jumper.
 
 ---
 

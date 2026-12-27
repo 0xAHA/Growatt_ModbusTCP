@@ -67,6 +67,85 @@ except ImportError:  # pragma: no cover - pymodbus always provides this
 # Configure logging
 logger = logging.getLogger(__name__)
 
+# --- Bounded wait for a serial reply (#529) --------------------------------------------
+#
+# pymodbus waits for a reply in a loop (sync_get_response) that ends only when a valid
+# frame arrives or when a whole timeout passes with nothing received. Its RTU decoder
+# never discards bytes it cannot match. So a line that keeps delivering bytes that are not
+# a Modbus reply - noise on an RS485 bus left floating when the inverter powers down at
+# night - is neither: the loop never ends, the buffer grows, and each decode pass over it
+# gets slower. A MIN 3000 TL-XE on a USB adapter held a core at 95-98% for hours, and
+# disabling the integration could not stop it because the stuck call runs in a worker
+# thread nothing can interrupt.
+#
+# The bound: a reply wait ends after twice the configured timeout, or once more bytes
+# have arrived than any Modbus RTU reply can hold (256, plus a local echo of the request).
+# Either way recv returns nothing, which pymodbus already treats as a timeout. A working
+# link never comes near either limit.
+SERIAL_REPLY_WAIT_FACTOR = 2
+SERIAL_REPLY_MAX_BYTES = 512
+
+
+def _bounded_serial_client_class(base):
+    """Return a subclass of the pymodbus serial client with a bounded reply wait."""
+
+    class BoundedSerialClient(base):
+        def __init__(self, *args, **kwargs):
+            timeout = kwargs.get('timeout') or 3
+            self._reply_wait_s = float(timeout) * SERIAL_REPLY_WAIT_FACTOR
+            self._reply_deadline: Optional[float] = None
+            self._reply_bytes = 0
+            self._reply_noise_warned = False
+            super().__init__(*args, **kwargs)
+
+        def send(self, request, *args, **kwargs):
+            self._reply_deadline = time.monotonic() + self._reply_wait_s
+            self._reply_bytes = 0
+            return super().send(request, *args, **kwargs)
+
+        def _give_up(self, reason: str) -> bytes:
+            self._reply_deadline = None
+            try:
+                if self.socket is not None:
+                    self.socket.reset_input_buffer()
+            except Exception:  # pylint: disable=broad-except
+                pass
+            if not self._reply_noise_warned:
+                self._reply_noise_warned = True
+                logger.warning(
+                    "Serial port %s: giving up on a reply - %s. This is usually noise "
+                    "on an idle RS485 bus while the inverter is off; bias resistors on the "
+                    "adapter stop it. Further occurrences are logged at debug level.",
+                    getattr(self.comm_params, 'host', None) if hasattr(self, 'comm_params')
+                    else None,
+                    reason,
+                )
+            else:
+                logger.debug("Serial reply abandoned: %s", reason)
+            return b""
+
+        def recv(self, size):
+            deadline = self._reply_deadline
+            if deadline is not None and time.monotonic() > deadline:
+                return self._give_up(
+                    f"no valid frame within {self._reply_wait_s:.0f} s"
+                )
+            data = super().recv(size)
+            if data and deadline is not None:
+                self._reply_bytes += len(data)
+                if self._reply_bytes > SERIAL_REPLY_MAX_BYTES:
+                    return self._give_up(
+                        f"{self._reply_bytes} bytes received, more than any reply holds"
+                    )
+            return data
+
+    BoundedSerialClient.__name__ = f"Bounded{base.__name__}"
+    return BoundedSerialClient
+
+
+if SERIAL_AVAILABLE:
+    ModbusClient = _bounded_serial_client_class(ModbusClient)
+
 # --- Optional-register backoff --------------------------------------------------------
 # The optional VPP holding blocks (30100, 30200-30201, 30407-30410) are skipped for a
 # while after they fail, so firmware that genuinely does not implement them is not asked
@@ -151,6 +230,18 @@ RATE_LIMITED_MESSAGE = (
     "and this one was written less than 30 seconds ago. Nothing was sent to the "
     "inverter. Try again shortly."
 )
+
+
+def read_back_note(client) -> str:
+    """How the last verified write's read-back went, for the caller's success log line.
+
+    write_register_verified reports an unreadable read-back as success, so as not to fail
+    a write the inverter acknowledged. The log line used to call that "verified" straight
+    after the debug line saying it could not be read back (#515).
+    """
+    if getattr(client, 'last_write_read_back', 'match') == 'unreadable':
+        return "not read back"
+    return "verified"
 
 
 class ModbusWriteError(Exception):
@@ -526,6 +617,7 @@ class GrowattData:
     ipm_temp: float = 0.0             # °C
     boost_temp: float = 0.0           # °C
     dcdc_temp: float = 0.0            # °C (SPF off-grid)
+    dcdc_temp_b: float = 0.0          # °C (MOD/MID input 3177, BDC TempB, #517)
     buck1_temp: float = 0.0           # °C (SPF off-grid MPPT1)
     buck2_temp: float = 0.0           # °C (SPF off-grid MPPT2)
 
@@ -558,8 +650,18 @@ class GrowattData:
     equipment_status: int = 0         # VPP hybrid equipment status (reg 31000); see equipment_status_valid
     equipment_status_valid: bool = False  # True when reg 31000 was read from the active profile
     derating_mode: int = 0
+    real_output_power_percent: float = 0.0  # % of rated output (WIT input 101, #522)
     fault_code: int = 0
     warning_code: int = 0
+    # Storage-range system fault words, input 1001-1008 (SPH-TL3, #518). Raw bit fields.
+    storage_fault_word_0: int = 0
+    storage_fault_word_1: int = 0
+    storage_fault_word_2: int = 0
+    storage_fault_word_3: int = 0
+    storage_fault_word_4: int = 0
+    storage_fault_word_5: int = 0
+    storage_fault_word_6: int = 0
+    storage_fault_word_7: int = 0
     # Input 200-205, NOT 3087-3091 — that block returns serial-number text (#404).
     pv_iso: float = 0.0          # kΩ — PV insulation resistance (input 200)
     dci_r: float = 0.0           # mA — DC injection R-phase (input 201)
@@ -602,6 +704,8 @@ class GrowattData:
     vpp_export_limit_enable: int = 0          # 0=Disabled, 1=Enabled
     vpp_export_limit_power_rate: int = 0      # -100 to +100% (positive=export, 0=zero export)
     vpp_export_limit_available: bool = False  # True if inverter actually responded to registers 30200-30201
+    static_active_power_limit: int = 0        # 0-100 % of rated power (VPP 30154, not stored)
+    vpp_static_power_limit_available: bool = False  # True if inverter actually responded to register 30154
     vpp_control_authority_available: bool = False  # True if inverter actually responded to register 30100
     vpp_remote_power_available: bool = False  # True if inverter actually responded to registers 30407-30410
 
@@ -653,6 +757,10 @@ class GrowattData:
     # A live limit, not a rating: it moves with the battery's state.
     battery_max_charge_power: float = 0.0       # W
     battery_max_discharge_power: float = 0.0    # W
+    # BMS cell temperatures, MOD TL3-XH/HU input 3191-3192 (#517)
+    bms_cell_temp_avg: float = 0.0              # °C
+    bms_cell_temp_max: float = 0.0              # °C
+    bms_cell_temp_min: float = 0.0              # °C (input 3193, MOD only)
 
     # MOD TL3-XH peak shaving / demand management (holding 3307-3312, #372).
     # Undocumented in any public protocol; mapped from portal round-trips. See mod.py.
@@ -1791,6 +1899,15 @@ class GrowattModbus:
         self._phase_total_populated: set = set()
         self._pair_shape_warned: set = set()
 
+        # Ending a poll attempt early on an inverter that has gone quiet (#515). See
+        # _note_attempt_outcome().
+        self._ranges_answered: set = set()   # input starts, and ('holding', start), that replied
+        self._attempt_heard = False          # anything replied in this poll attempt
+        self._attempt_silent = False         # attempt given up - no further bus traffic
+        self._in_poll_attempt = False        # between begin_ and end_poll_attempt()
+        self._last_read_outcome = None       # 'data' | 'exception' | 'silent' | None
+        self._poll_recovering = False        # set by the coordinator: still waking up
+
         # Battery register range detection (VPP vs fallback)
         self._battery_register_range = None  # 'vpp' or 'fallback' - determined on first read
         self._battery_range_detected = False  # Set to True once detection is complete
@@ -2103,10 +2220,110 @@ class GrowattModbus:
             time.sleep(sleep_time)
         self.last_read_time = time.time()
     
+    def begin_poll_attempt(self) -> None:
+        """Start a poll attempt (#515). Call with the bus held for the whole attempt."""
+        self._attempt_heard = False
+        self._attempt_silent = False
+        self._in_poll_attempt = True
+
+    def end_poll_attempt(self) -> bool:
+        """End the poll attempt; True if it was cut short. Call before releasing the bus.
+
+        Giving an attempt up must not outlive it. A write's own reads - the check before
+        it and the read-back after it - wait for the bus while the poll holds it, then
+        run once the poll is over. When the flag survived the poll they were answered
+        None without being sent: the write went out unchecked, and its read-back reported
+        "comm error" for a register nobody had asked (#515).
+        """
+        cut_short = self._attempt_silent
+        self._in_poll_attempt = False
+        self._attempt_silent = False
+        self._attempt_heard = False
+        return cut_short
+
+    def _attempt_given_up(self) -> bool:
+        """True inside a poll attempt that has been given up. Call with the bus held.
+
+        The poll holds the bus for its whole attempt, so a read that has the bus while an
+        attempt is open is the poll's own. Checked under the lock for that reason: a
+        write's read that queued for the bus during the poll is checked after it.
+        """
+        if getattr(self, '_in_poll_attempt', False) and getattr(self, '_attempt_silent', False):
+            self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
+            return True
+        return False
+
     def read_input_registers(self, start_address: int, count: int, log_errors: bool = True) -> Optional[list]:
         """Read registers, holding the bus for the transaction (#398)."""
         with self._bus("read"):
-            return self._read_input_registers_locked(start_address, count, log_errors)
+            if self._attempt_given_up():
+                return None  # this attempt has been given up (#515): no bus traffic
+            self._last_read_outcome = None
+            registers = self._read_input_registers_locked(start_address, count, log_errors)
+            self._note_attempt_outcome(start_address)
+        return registers
+
+    def _note_attempt_outcome(self, start_address: int, space: str = 'input') -> None:
+        """Give up the rest of a poll attempt once the inverter has plainly gone quiet (#515).
+
+        Two inverters on one RS485 adapter share the bus lock, and a poll holds it for a
+        whole attempt. When one inverter sleeps, every block of its attempt sends
+        retries + 1 requests and waits out the timeout on each, and with several ranges
+        that ran past the 60 s lock timeout. A write to the other inverter at dawn waited
+        on the lock for the full minute and failed without being sent.
+
+        So the attempt stops at the first block that gets no reply at all, provided:
+
+        - the same block has replied before, on this client. A range that has never
+          answered on this hardware - a dead VPP or 3000 range - says nothing about
+          whether the inverter is awake, and some profiles carry one. Without this guard
+          such a profile would stop at its dead range on every poll.
+        - nothing else has replied in this attempt. A Modbus error reply is a reply: the
+          inverter is awake and rejecting the address (#361), which is not this case.
+
+        Or, while the inverter is waking up (the coordinator sets _poll_recovering), at
+        the first block that gets no reply at all, whatever answered before it. An
+        inverter that is just waking can answer its input range and then ignore every
+        holding read for over a minute: one MOD TL3-X held the bus 91.5 s that way, seven
+        holding reads at 12 s each, after its input range had replied. It stayed
+        half-awake for minutes, and the polls after the first chained timeouts again -
+        61 s and 84 s - so waking lasts until a poll gets through with no silent block,
+        or 15 minutes, whichever is first. The cap bounds what a range a model never
+        serves can cost: cut short for those minutes after an outage, never for ever.
+        The identification reads a cut-short poll skips are retried on the next poll.
+
+        Only inside a poll attempt. A write's own reads are not part of one, and are
+        neither cut short nor able to cut a poll short.
+
+        Input and holding addresses overlap (input 43 is not holding 43), so holding
+        reads are recorded as ('holding', start).
+
+        Only the direct path classifies replies; the shared TCP hub reports no outcome,
+        and its behaviour is unchanged.
+        """
+        outcome = self._last_read_outcome
+        key = start_address if space == 'input' else (space, start_address)
+        if outcome in ('data', 'exception'):
+            self._ranges_answered.add(key)
+            self._attempt_heard = True
+        elif outcome == 'silent':
+            if not getattr(self, '_in_poll_attempt', False):
+                return
+            # Waking named first when both apply: the waking state is what governs the
+            # rest of the poll, and "normally answers" alone read as if it had ended (#515).
+            if getattr(self, '_poll_recovering', False):
+                reason = "while the inverter is still waking up after being unreachable"
+            elif not self._attempt_heard and key in self._ranges_answered:
+                reason = "which normally answers"
+            else:
+                return
+            self._attempt_silent = True
+            logger.info(
+                "[%s@%s] No reply from %s %d, %s - ending this poll attempt to free the "
+                "bus (inverter asleep or still starting up)",
+                self.register_map.get('name', '?'), self.connection_id, space,
+                start_address, reason,
+            )
 
     def _read_input_registers_locked(self, start_address: int, count: int, log_errors: bool = True) -> Optional[list]:
         """Read input registers with error handling.
@@ -2169,6 +2386,11 @@ class GrowattModbus:
             # Handle different pymodbus versions for error checking
             if hasattr(response, 'isError'):
                 if response.isError():
+                    # An ExceptionResponse carries the inverter's exception code: it
+                    # answered. Anything else here is no reply (#515).
+                    self._last_read_outcome = (
+                        'exception' if getattr(response, 'exception_code', None) is not None
+                        else 'silent')
                     _log = logger.warning if log_errors else logger.debug
                     _log(f"Modbus error reading input registers {start_address}-{start_address+count-1}: {response}")
                     self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
@@ -2176,6 +2398,11 @@ class GrowattModbus:
                     return None
             elif hasattr(response, 'is_error') and callable(response.is_error):
                 if response.is_error():
+                    # An ExceptionResponse carries the inverter's exception code: it
+                    # answered. Anything else here is no reply (#515).
+                    self._last_read_outcome = (
+                        'exception' if getattr(response, 'exception_code', None) is not None
+                        else 'silent')
                     _log = logger.warning if log_errors else logger.debug
                     _log(f"Modbus error reading input registers {start_address}-{start_address+count-1}: {response}")
                     self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
@@ -2191,6 +2418,7 @@ class GrowattModbus:
                         start_address, start_address + count - 1
                     )
                     self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
+                    self._last_read_outcome = 'silent'
                     self._track_read_failure()
                     return None
                 if len(registers) < count:
@@ -2199,19 +2427,23 @@ class GrowattModbus:
                         len(registers), count, start_address
                     )
                     self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
+                    self._last_read_outcome = 'silent'
                     self._track_read_failure()
                     return None
                 logger.debug("Successfully read %d registers from %d", len(registers), start_address)
+                self._last_read_outcome = 'data'
                 self._track_read_success()
                 return registers
 
             logger.warning(f"Unknown response type: {type(response)}, response: {response}")
             self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
+            self._last_read_outcome = 'silent'
             self._track_read_failure()
             return None
 
         except Exception as e:
             logger.debug(f"Exception reading input registers: {e}")
+            self._last_read_outcome = 'silent'  # pymodbus raises on no reply (#515)
             self._last_read_error_kind = ERROR_KIND_LINK
             self._track_read_failure()
             return None
@@ -2219,7 +2451,12 @@ class GrowattModbus:
     def read_holding_registers(self, start_address: int, count: int) -> Optional[list]:
         """Read registers, holding the bus for the transaction (#398)."""
         with self._bus("read"):
-            return self._read_holding_registers_locked(start_address, count)
+            if self._attempt_given_up():
+                return None  # this attempt has been given up (#515): no bus traffic
+            self._last_read_outcome = None
+            registers = self._read_holding_registers_locked(start_address, count)
+            self._note_attempt_outcome(start_address, 'holding')
+        return registers
 
     def _read_holding_registers_locked(self, start_address: int, count: int) -> Optional[list]:
         """Read holding registers with error handling and slave_id compatibility fallback."""
@@ -2245,18 +2482,26 @@ class GrowattModbus:
                 except TypeError:
                     response = self.client.read_holding_registers(address=start_address, count=count)
             if hasattr(response, "isError") and callable(response.isError) and response.isError():
+                # Same classification as the input path (#515): an exception code means
+                # the inverter answered.
+                self._last_read_outcome = (
+                    'exception' if getattr(response, 'exception_code', None) is not None
+                    else 'silent')
                 logger.debug("Modbus error reading holding registers %d-%d: %r", start_address, start_address + count - 1, response)
                 self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
                 self._track_read_failure()
                 return None
             if hasattr(response, "registers"):
+                self._last_read_outcome = 'data'
                 self._track_read_success()
                 return response.registers
             logger.debug("Unexpected response type from read_holding_registers(%d, %d): %r", start_address, count, response)
+            self._last_read_outcome = 'silent'
             self._last_read_error_kind = ERROR_KIND_NO_RESPONSE
             self._track_read_failure()
             return None
         except Exception as e:
+            self._last_read_outcome = 'silent'  # pymodbus raises on no reply (#515)
             logger.debug("Exception reading holding registers %d-%d: %s", start_address, start_address + count - 1, e)
             self._last_read_error_kind = ERROR_KIND_LINK
             self._track_read_failure()
@@ -2686,7 +2931,19 @@ class GrowattModbus:
         register_map = getattr(self, 'register_map', None)
         if not isinstance(register_map, dict):
             return True
-        return not register_map.get('battery_power_scale_confirmed', False)
+        if register_map.get('battery_power_scale_confirmed', False):
+            return False
+        # A negative documented scale carries the sign convention as well as the
+        # magnitude: SPF and SPE report discharge as positive, and -0.1 flips it. The
+        # detector only knows 0.1 and 1.0, and an override replaces combined_scale
+        # outright, so applying one there loses the sign - and a 1.0 also multiplies by
+        # ten. An SPE 8000-12000 ES showed a 350 W discharge as 3.2 kW of charging from a
+        # stored 1.0 (#530). Comparing a detected 0.1 against -0.1 would also mark every
+        # poll as disputed and withhold the reading.
+        documented = self._documented_battery_power_scale()
+        if documented is not None and documented < 0:
+            return False
+        return True
 
     def restore_battery_power_scale(self, scale: float) -> None:
         """Adopt a previously validated scale without treating detection as finished."""
@@ -2695,8 +2952,9 @@ class GrowattModbus:
             return
         if not self._battery_scale_detection_applies():
             logger.info(
-                "[SCALE] Ignoring a stored battery power scale of %sW: this profile's scale "
-                "is confirmed on hardware (#488).", scale,
+                "[SCALE] Ignoring a stored battery power scale of %sW: this profile's "
+                "documented scale is confirmed on hardware or carries the sign "
+                "(#488, #530).", scale,
             )
             return
         self._battery_power_scale_override = scale
@@ -2735,6 +2993,26 @@ class GrowattModbus:
                 continue
             setattr(data, field_name, value)
             data.unread_fields.discard(field_name)
+
+    def _read_bms_cell_temps(self, data: "GrowattData") -> None:
+        """BMS average and maximum cell temperature, MOD TL3-XH/HU input 3191-3192 (#517).
+
+        With the battery idle at minimum SOC the BMS sleeps and the whole block 3189-3195
+        reads 0. Both temperatures reading exactly 0 is that, not a pack at 0.0 °C - the
+        maximum is the warmest cell - so both are reported unknown rather than 0 °C.
+
+        The WIT 4-15K maps the average alone (#517): its maximum held a stale value. There
+        a lone 0 is treated the same way, since nothing else distinguishes a sleeping BMS.
+        """
+        fields = tuple(f for f in ('bms_cell_temp_avg', 'bms_cell_temp_max', 'bms_cell_temp_min')
+                       if self._find_register_by_name(f) is not None)
+        if not fields:
+            return
+        for field in fields:
+            self._set_from_register(data, field, self._find_register_by_name(field))
+        if (not set(fields) & data.unread_fields
+                and all(getattr(data, f) == 0 for f in fields)):
+            data.unread_fields.update(fields)
 
     def _set_from_register(self, data: "GrowattData", field_name: str, address: int) -> None:
         """Assign a decoded register to a field, or record that it could not be read.
@@ -3220,12 +3498,23 @@ class GrowattModbus:
         self._sync_optional_blacklists_with_connection()
 
         data = GrowattData()
-        
+
+        # A fresh attempt: nothing has replied yet and nothing has been given up (#515).
+        self._attempt_heard = False
+        self._attempt_silent = False
+
         # Determine register range based on map
         input_regs = self.register_map['input_registers']
         
         # Find min and max addresses to read
         addresses = list(input_regs.keys())
+        # Registers marked 'optional_read' are requested one at a time after the main
+        # ranges (#530). Folding one into a range would widen a read whose failure can
+        # end the whole poll - input 205 on SPF/SPE would add a 125-205 block to the base
+        # range, which is fatal there - for a value the unit may simply not have.
+        optional_addrs = sorted(a for a, r in input_regs.items() if r.get('optional_read'))
+        if optional_addrs:
+            addresses = [a for a in addresses if a not in optional_addrs]
         if not addresses:
             logger.error("No input registers defined in map")
             return None
@@ -3673,6 +3962,31 @@ class GrowattModbus:
                     # Populate cache
                     for i, value in enumerate(registers):
                         self._register_cache[min_addr_block + i] = value
+
+        # Optional single registers (#530). A refusal leaves the register out of the cache,
+        # so its field reads as unread rather than 0, and the read is retried after the
+        # same window as the optional VPP ranges. Skipped when nothing else answered, so a
+        # dead link is not probed once more per optional register.
+        if optional_addrs and self._register_cache:
+            for _oaddr in optional_addrs:
+                _okey = (_oaddr, 1)
+                _oprev = self._failed_optional_ranges.get(_okey)
+                if _oprev and time.time() - _oprev[0] < 300:
+                    continue
+                _oregs = self.read_input_registers(_oaddr, 1, log_errors=False)
+                if _oregs:
+                    self._register_cache[_oaddr] = _oregs[0]
+                    self._failed_optional_ranges.pop(_okey, None)
+                    self._optional_failure_kinds.pop(('range', _okey), None)
+                else:
+                    _ocount = (_oprev[1] + 1) if _oprev else 1
+                    self._failed_optional_ranges[_okey] = (time.time(), _ocount)
+                    self._note_optional_failure_kind(('range', _okey))
+                    if _ocount == 1:
+                        logger.debug(
+                            "Optional input register %d did not answer - retrying in 300s",
+                            _oaddr,
+                        )
 
         # Safety net: if every range failed or was suppressed the cache is empty and every
         # field below would decode to 0. Returning that as valid data makes the coordinator
@@ -4157,6 +4471,8 @@ class GrowattModbus:
                 if _pair_addr:
                     self._set_from_register(data, _pair_field, _pair_addr)
 
+            self._read_bms_cell_temps(data)
+
             # Temperatures
             inverter_temp_addr = self._find_register_by_name('inverter_temp')
             ipm_temp_addr = self._find_register_by_name('ipm_temp')
@@ -4176,6 +4492,18 @@ class GrowattModbus:
 
             if dcdc_temp_addr:
                 self._set_from_register(data, 'dcdc_temp', dcdc_temp_addr)
+            dcdc_temp_b_addr = self._find_register_by_name('dcdc_temp_b')
+            if dcdc_temp_b_addr:
+                self._set_from_register(data, 'dcdc_temp_b', dcdc_temp_b_addr)
+                # TempB reads 0 while the battery sleeps at minimum SOC, alongside the
+                # BMS block 3189-3195 (#517). Only a 0 that coincides with the sleeping
+                # BMS is withheld; with the BMS awake a 0 is published as a reading.
+                if ('dcdc_temp_b' not in data.unread_fields
+                        and data.dcdc_temp_b == 0
+                        and self._find_register_by_name('bms_cell_temp_avg') is not None
+                        and self._find_register_by_name('bms_cell_temp_max') is not None
+                        and {'bms_cell_temp_avg', 'bms_cell_temp_max'} <= data.unread_fields):
+                    data.unread_fields.add('dcdc_temp_b')
             if buck1_temp_addr:
                 self._set_from_register(data, 'buck1_temp', buck1_temp_addr)
             if buck2_temp_addr:
@@ -4197,10 +4525,22 @@ class GrowattModbus:
             
             if derating_addr:
                 data.derating_mode = int(self._get_register_value(derating_addr) or 0)
+            # WIT input 101, actual output as % of rated (#522)
+            real_op_addr = self._find_register_by_name('real_output_power_percent')
+            if real_op_addr:
+                self._set_from_register(data, 'real_output_power_percent', real_op_addr)
             if fault_addr:
                 data.fault_code = int(self._get_register_value(fault_addr) or 0)
             if warning_addr:
                 data.warning_code = int(self._get_register_value(warning_addr) or 0)
+
+            # Storage-range system fault words (input 1001-1008), raw (#518). A word that
+            # did not read is unknown, not 0x0000 - a zero here would claim "no fault".
+            for _n in range(8):
+                _field = f'storage_fault_word_{_n}'
+                _a = self._find_register_by_name(_field)
+                if _a is not None:
+                    self._set_from_register(data, _field, _a)
 
             # Insulation resistance, DC injection and leakage current (ISO/DCI/GFCI)
             for _attr, _reg in (
@@ -4632,6 +4972,7 @@ class GrowattModbus:
         expected = value & 0xFFFF
         delay = WRITE_VERIFY_DELAY
         last_seen = None
+        self.last_write_read_back = 'match'
 
         for attempt in range(WRITE_VERIFY_MAX_RETRIES):
             time.sleep(delay)
@@ -4642,6 +4983,9 @@ class GrowattModbus:
                     "[WRITE VERIFY] Could not read back register %d (comm error) - "
                     "treating as unverifiable", register,
                 )
+                # Not a failure, so (True, True) - but not a confirmation either, and the
+                # caller's log line must not call it one (#515).
+                self.last_write_read_back = 'unreadable'
                 return (True, True)  # Don't fail the write on a read error
 
             last_seen = read_back[0]
@@ -4659,6 +5003,7 @@ class GrowattModbus:
             # Not there yet. Give it longer before looking again rather than writing again.
             delay = min(delay * 2, WRITE_VERIFY_MAX_DELAY)
 
+        self.last_write_read_back = 'mismatch'
         # Never settled. The write was accepted at the Modbus level and the register still
         # does not hold it, which is the silent-rejection case (#400) or an override.
         logger.warning(
@@ -5596,6 +5941,10 @@ class GrowattModbus:
             else:
                 data.battery_current = 0.0
                 self._battery_current_candidates_agree = False
+                # The profile maps a battery current that did not answer (an optional
+                # read, #530): unknown, not a measured 0 A.
+                if seen_current_addrs:
+                    data.unread_fields.add('battery_current')
 
             # Battery SOC (use smart fallback if multiple ranges available)
             value = self._get_register_value_with_fallback('battery_soc')
@@ -5888,6 +6237,22 @@ class GrowattModbus:
                 self._set_from_register(data, 'ac_charge_energy_total', addr)
                 logger.debug(f"AC charge energy total: HIGH={raw_high} (reg {pair_addr}), LOW={raw_low} (reg {addr}) → {data.ac_charge_energy_total} kWh")
 
+            # Grid import on SPF = AC charge + AC discharge (#523); see the profile flag.
+            # Set dynamically so the grid energy sensors' hasattr() check sees it only here.
+            if self.register_map.get('grid_import_from_ac_energy', False):
+                for _period in ('today', 'total'):
+                    _target = f'energy_from_grid_{_period}'
+                    if self._inherit_unread(
+                        data, _target,
+                        f'charge_energy_{_period}', f'ac_charge_energy_{_period}',
+                        f'ac_discharge_energy_{_period}',
+                    ):
+                        setattr(data, _target, 0.0)
+                        continue
+                    setattr(data, _target, round(
+                        (getattr(data, f'ac_charge_energy_{_period}', 0) or 0)
+                        + (getattr(data, f'ac_discharge_energy_{_period}', 0) or 0), 2))
+
             if data.battery_voltage > 0:
                 logger.debug(f"Battery summary: {data.battery_voltage}V, {data.battery_current}A, {data.battery_soc}%, {data.battery_temp}°C, Charge={data.charge_power}W, Discharge={data.discharge_power}W")
 
@@ -6101,6 +6466,11 @@ class GrowattModbus:
             if addr is not None:
                 self._set_from_register(data, attr, addr)
 
+        # 1067 reads 0 on-grid while the port itself is live at ~225 V, so 0 is "not
+        # measured", not a frequency. Unknown rather than 0 Hz.
+        if data.eps_frequency == 0:
+            data.unread_fields.add('eps_frequency')
+
         # 32-bit pairs: _get_register_value on the _low address combines both words
         phases_read = True
         for attr in ('eps_power_r', 'eps_power_s', 'eps_power_t'):
@@ -6289,7 +6659,12 @@ class GrowattModbus:
                     data.active_power_rate = int(power_rate_regs[0])
                     data.max_output_power_rate = data.active_power_rate  # Alias for number entity
                     logger.debug("[POWER CTRL] Read active_power_rate: %s%%", data.active_power_rate)
+                else:
+                    # Unknown, not the dataclass default of 100 - a firmware that refuses
+                    # holding 3 would otherwise show a rate nobody read (#524).
+                    data.unread_fields.add('max_output_power_rate')
             except Exception as e:
+                data.unread_fields.add('max_output_power_rate')
                 logger.debug(f"Could not read active_power_rate register: {e}")
 
         # --- PV Startup Voltage (holding 17, MIC MIN-range) --- Read if present in profile
@@ -6920,6 +7295,22 @@ class GrowattModbus:
             except Exception as e:
                 _vpp_block_failed(30200, "Registers 30200-30201 (export limit)")
                 logger.debug(f"Could not read VPP export limitation registers 30200-30201: {e}")
+
+        # Static active power limitation (30154). Only the MIN TL-XH2 maps it (#524).
+        if 30154 in holding_map and not _vpp_block_skipped(30154):
+            try:
+                vpp_limit_regs = self.read_holding_registers(30154, 1)
+                if vpp_limit_regs is not None and len(vpp_limit_regs) >= 1:
+                    data.static_active_power_limit = int(vpp_limit_regs[0])
+                    data.vpp_static_power_limit_available = True
+                    self._failed_optional_holding_addrs.pop(30154, None)
+                    self._optional_failure_kinds.pop(('holding', 30154), None)
+                    logger.debug("[VPP] static_active_power_limit=%s%%", data.static_active_power_limit)
+                else:
+                    _vpp_block_failed(30154, "Register 30154 (static active power limitation)")
+            except Exception as e:
+                _vpp_block_failed(30154, "Register 30154 (static active power limitation)")
+                logger.debug(f"Could not read VPP static active power limitation register 30154: {e}")
 
         # Remote Power Control (30407-30410)
         if any(reg in holding_map for reg in [30407, 30408, 30409, 30410]) and not _vpp_block_skipped(30407):

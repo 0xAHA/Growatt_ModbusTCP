@@ -171,7 +171,28 @@ SPH_TL3_3000_10000 = {
         
         # System Work Mode
         1000: {'name': 'system_work_mode', 'scale': 1, 'unit': '', 'desc': 'Work mode'},
-        
+
+        # System fault words 0-7 (V1.39 input 1001-1008, "please refer to the fault
+        # description of Hybrid"). That bit table is not in any document we have, so these
+        # are published raw, in hex, for the user and Growatt support to read (#518).
+        #
+        # On an SPH 10000TL3 showing Error 428 ("boost converter short-circuited") for two
+        # days, Fault Code (input 105) stayed 0 and only these changed: 1003 = 0x0080,
+        # 1005 = 0x0020, 1006 = 0x1000, all 0 when normal. Which of the three bits is 428
+        # is not known. 1008 read 0x0C00 in normal operation, so not every bit is a fault -
+        # do not derive an "any fault" flag from these words.
+        #
+        # Named storage_fault_word_N, not system_fault_wordN: the V2.01 map also carries
+        # VPP 31002/31003 under that name, and the name lookup takes the first match.
+        1001: {'name': 'storage_fault_word_0', 'scale': 1, 'unit': '', 'desc': 'System fault word 0'},
+        1002: {'name': 'storage_fault_word_1', 'scale': 1, 'unit': '', 'desc': 'System fault word 1'},
+        1003: {'name': 'storage_fault_word_2', 'scale': 1, 'unit': '', 'desc': 'System fault word 2'},
+        1004: {'name': 'storage_fault_word_3', 'scale': 1, 'unit': '', 'desc': 'System fault word 3'},
+        1005: {'name': 'storage_fault_word_4', 'scale': 1, 'unit': '', 'desc': 'System fault word 4'},
+        1006: {'name': 'storage_fault_word_5', 'scale': 1, 'unit': '', 'desc': 'System fault word 5'},
+        1007: {'name': 'storage_fault_word_6', 'scale': 1, 'unit': '', 'desc': 'System fault word 6'},
+        1008: {'name': 'storage_fault_word_7', 'scale': 1, 'unit': '', 'desc': 'System fault word 7'},
+
         # Battery Discharge/Charge Power
         1009: {'name': 'discharge_power_high', 'scale': 1, 'unit': '', 'pair': 1010},
         1010: {'name': 'discharge_power_low', 'scale': 1, 'unit': '', 'pair': 1009, 'combined_scale': 0.1, 'combined_unit': 'W'},
@@ -182,7 +203,8 @@ SPH_TL3_3000_10000 = {
         1013: {'name': 'battery_voltage', 'scale': 0.1, 'unit': 'V'},
         1014: {'name': 'battery_soc', 'scale': 1, 'unit': '%'},
         1040: {'name': 'battery_temp', 'scale': 0.1, 'unit': '°C', 'signed': True},
-        1041: {'name': 'battery_type', 'scale': 1, 'unit': ''},
+        # V1.39 input 1041 is SP DSP Status (CHG / DisCHG), not a battery type (#510).
+        1041: {'name': 'sp_dsp_status', 'scale': 1, 'unit': ''},
 
         # EPS / UPS output - V1.39 "UPS information (offline)", input 1067-1079. Only on
         # the base map; the V2.01 map inherits it (SPA-TL3 shares this map too, but the
@@ -193,8 +215,8 @@ SPH_TL3_3000_10000 = {
         # 2/2/3 (0.2/0.2/0.3 A), 1070-1071/1074-1075/1078-1079 = 637/574/742 (63.7/57.4/
         # 74.2 VA). V/I/S agree per phase (225.5 V x 0.25 A ~ 57 VA), so phases S and T
         # carry current on this model although V1.39 marks Iac2/Iac3 "Not used".
-        # 1067 (frequency) read 0 while on-grid; whether it fills in off-grid is not yet
-        # confirmed on hardware.
+        # 1067 (frequency) read 0 while on-grid, so 0 is published as unknown; whether it
+        # fills in off-grid is not yet confirmed on hardware.
         #
         # Deliberately NOT mapped: 1080 loadpercent (documented 1 %, read 19 at ~195 VA on
         # a 10 kVA unit - looks like 0.1 %, one sample only) and 1081 PF (read 0, unclear

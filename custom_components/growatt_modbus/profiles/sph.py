@@ -925,6 +925,18 @@ SPH_8000_10000_HU = {
         3019: {'name': 'dry_contact_off_rate', 'scale': 0.1, 'unit': '%', 'access': 'RW',
                'valid_range': (0, 1000),
                'desc': 'Power rate to open relay (raw ×0.1%, range 0.0–100.0%)'},
+
+        # === VPP holding block (30000+), as on the SPH V2.01 profiles ===
+        # An SPM 6000TL-HU (DTC 21309, VPP V2.04, firmware UL2.61) answered the whole
+        # 30000-30499 holding range (#532): 30100, 30104-30109 (clock, correct), 30200-30201
+        # and 30407-30410 all read. Without these entries no HU unit was offered the VPP
+        # controls. Writes through them are not yet tested on HU hardware. A unit that does
+        # not answer a block backs off and shows those controls unavailable.
+        **VPP_V201_HOLDING_1P,
+        30407: {'name': 'remote_power_control_enable', 'scale': 1, 'unit': '', 'access': 'RW', 'desc': 'Enable timed charge/discharge power override (0=off, 1=on)'},
+        30408: {'name': 'remote_power_control_charging_time', 'scale': 1, 'unit': 'min', 'access': 'RW', 'desc': 'Duration for remote power control (0–1440 min)'},
+        30409: {'name': 'remote_charge_and_discharge_power', 'scale': 1, 'unit': '%', 'access': 'RW', 'signed': True, 'desc': 'Remote charge/discharge power (−100% discharge … +100% charge)'},
+        30410: {'name': 'vpp_ac_charge_enable', 'scale': 1, 'unit': '', 'access': 'RW', 'desc': 'AC charging mode (0=off, 1=PV priority, 2=AC priority)'},
     }
 }
 

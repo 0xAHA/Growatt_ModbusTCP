@@ -2,7 +2,7 @@
 
 The values in FULL_CACHE are a real read from an SPH 10000TL3 BH-UP on grid, with backup loads
 on the EPS port: 225.4/225.5/223.1 V, 0.2/0.2/0.3 A, 63.7/57.4/74.2 VA. Frequency (1067)
-read 0 while on-grid.
+read 0 while on-grid, which is published as unknown rather than 0 Hz.
 
 Covers the decode, the derived total and "EPS Active", the unread handling that stops a
 missed block from publishing 0 V (#384, #450), and that the EPS device only reaches the
@@ -68,7 +68,23 @@ def test_the_measured_on_grid_read_decodes_to_the_values_seen_on_the_unit():
     assert data.eps_power_s == pytest.approx(57.4)
     assert data.eps_power_t == pytest.approx(74.2)
     assert data.eps_power == pytest.approx(195.3)
-    assert data.eps_frequency == 0
+    assert data.unread_fields == {"eps_frequency"}  # 1067 read 0, see below
+
+
+@pytest.mark.parametrize("status", [5, 7])
+def test_a_zero_frequency_is_unknown_not_0_hz(status):
+    """1067 reads 0 on-grid while the port carries 225 V, so 0 is not a measurement."""
+    data = _read(FULL_CACHE, status=status)
+
+    assert "eps_frequency" in data.unread_fields
+    assert "eps_voltage_r" not in data.unread_fields
+
+
+def test_a_non_zero_frequency_is_published():
+    """Synthetic value: 1067 has not been read off-grid yet. Scale 0.01 Hz per V1.39."""
+    data = _read({**FULL_CACHE, 1067: 5000}, status=7)
+
+    assert data.eps_frequency == pytest.approx(50.0)
     assert data.unread_fields == set()
 
 
@@ -107,7 +123,7 @@ def test_one_missing_phase_withholds_only_that_phase_and_the_total():
     del cache[1075]
     data = _read(cache)
 
-    assert data.unread_fields == {"eps_power_s", "eps_power"}
+    assert data.unread_fields == {"eps_power_s", "eps_power", "eps_frequency"}
     assert data.eps_power_r == pytest.approx(63.7)
     assert data.eps_voltage_s == pytest.approx(225.5)
 

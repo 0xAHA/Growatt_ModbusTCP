@@ -18,6 +18,12 @@ SPA_3000_6000_TL_BL = {
         'AC voltage/frequency at 2038/2037, falling back to 1105/1113 only when the 2000 '
         'range is unread and the value is plausible. Battery current at reg 1088 (×0.01 A, signed).'
     ),
+    # CT1 (1021/1022 import, 1029/1030 export) is the SPA's grid measurement, and the SPA
+    # cannot run without it, so both reading 0 is a balanced grid, not a gap. The energy
+    # balance _signed_grid_power() would otherwise estimate leaves out the AC-coupled
+    # inverter on CT2: a site with 500 W from that inverter, 200 W from the battery and a
+    # 700 W load came out as 500 W of import (#510). See _signed_grid_power().
+    'grid_flow_from_meter_only': True,
     'input_registers': {
         # ============================================================================
         # STORAGE RANGE 1000-1124 (the ONLY range with real data on SPA)
@@ -40,7 +46,9 @@ SPA_3000_6000_TL_BL = {
         1013: {'name': 'battery_voltage', 'scale': 0.1, 'unit': 'V'},
         1014: {'name': 'battery_soc', 'scale': 1, 'unit': '%'},
         1040: {'name': 'battery_temp', 'scale': 0.1, 'unit': '°C', 'signed': True},
-        1041: {'name': 'battery_type', 'scale': 1, 'unit': ''},
+        # V1.39 input 1041 is SP DSP Status (CHG / DisCHG), not a battery type. A SPA3000TL-BL
+        # read 0 while off and 6 while active (#510). No sensor reads it.
+        1041: {'name': 'sp_dsp_status', 'scale': 1, 'unit': ''},
 
         # BMS block (input registers) — documented in V1.39 as "BMS information 1082-1124".
         #
@@ -210,6 +218,15 @@ SPA_3000_6000_TL_BL = {
         2039: {'name': 'ac_current', 'scale': 0.1, 'unit': 'A',
                'desc': 'AC output current (Iac1, 0.1 A; confirmed #510)'},
 
+        # Pac1 - R-phase output apparent power, 0.1 VA (V1.39). #510 read it at three
+        # operating points: 2205.9 VA against Vac1 x Iac1 = 2158.6 VA (load changing
+        # during the capture), and 259.1 / 2748.8 VA in a kettle test, the latter just
+        # above the 2729.8 W active power at the same moment.
+        2040: {'name': 'ac_apparent_power_high', 'scale': 1, 'unit': '', 'pair': 2041},
+        2041: {'name': 'ac_apparent_power_low', 'scale': 1, 'unit': '', 'pair': 2040,
+               'combined_scale': 0.1, 'combined_unit': 'VA',
+               'desc': 'AC output apparent power (Pac1, 0.1 VA; #510)'},
+
         # Eac today / total — AC energy generated.
         #
         # Worth stating because it was an open question: an AC-coupled inverter with no
@@ -251,8 +268,11 @@ SPA_3000_6000_TL_BL = {
         # V1.39 marks 1044 R. SPA2 (#510) read 0 / 1 / 0 as Load First / Battery First /
         # Load First were set in Shine, so the register reflects the mode in force. On
         # 2026-11-28 SPA2 accepted FC06 writes of 1 and 0, each read back independently; an
-        # earlier write of 1 did not persist, cause unknown. Marked RW so the
-        # (disabled-by-default) Priority Mode select is offered.
+        # earlier write of 1 did not persist, cause unknown. On 2026-12-06 Battery First set
+        # through the select, inside an enabled Battery First window, read back 1 and the
+        # battery charged at 2.77 kW; Load First restored read 0. Enabling Battery First
+        # Period 1 alone also moved 1044 to 1, so it follows the mode in force. Marked RW so
+        # the Priority Mode select is offered.
         1044: {'name': 'priority_mode', 'scale': 1, 'unit': '', 'access': 'RW',
                'desc': 'Priority mode: read-back and FC06 write confirmed on SPA2 (#510)',
                'values': {0: 'Load First', 1: 'Battery First', 2: 'Grid First'}},
