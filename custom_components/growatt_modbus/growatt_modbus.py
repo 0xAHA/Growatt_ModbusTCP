@@ -1537,12 +1537,15 @@ class SharedModbusConnection:
         for attempt in (0, 1):
             try:
                 try:
-                    resp = self._client.read_holding_registers(address=start, count=count, slave=slave_id)
+                    resp = self._client.read_holding_registers(address=start, count=count, device_id=slave_id)
                 except TypeError:
                     try:
-                        resp = self._client.read_holding_registers(address=start, count=count, unit=slave_id)
+                        resp = self._client.read_holding_registers(address=start, count=count, slave=slave_id)
                     except TypeError:
-                        resp = self._client.read_holding_registers(address=start, count=count)
+                        try:
+                            resp = self._client.read_holding_registers(address=start, count=count, unit=slave_id)
+                        except TypeError:
+                            resp = self._client.read_holding_registers(address=start, count=count)
             except Exception as exc:
                 self.last_error_kind = ERROR_KIND_LINK
                 if attempt == 0 and self._begin_recovery():
@@ -1643,12 +1646,15 @@ class SharedModbusConnection:
         for attempt in (0, 1):
             try:
                 try:
-                    result = self._client.write_registers(address=register, values=values, slave=slave_id)
+                    result = self._client.write_registers(address=register, values=values, device_id=slave_id)
                 except TypeError:
                     try:
-                        result = self._client.write_registers(address=register, values=values, unit=slave_id)
+                        result = self._client.write_registers(address=register, values=values, slave=slave_id)
                     except TypeError:
-                        result = self._client.write_registers(register, values)
+                        try:
+                            result = self._client.write_registers(address=register, values=values, unit=slave_id)
+                        except TypeError:
+                            result = self._client.write_registers(register, values)
             except Exception as exc:
                 if attempt == 0 and self._begin_recovery():
                     logger.debug(
@@ -2461,12 +2467,15 @@ class GrowattModbus:
 
         try:
             try:
-                response = self.client.read_holding_registers(address=start_address, count=count, slave=self.slave_id)
+                response = self.client.read_holding_registers(address=start_address, count=count, device_id=self.slave_id)
             except TypeError:
                 try:
-                    response = self.client.read_holding_registers(address=start_address, count=count, unit=self.slave_id)
+                    response = self.client.read_holding_registers(address=start_address, count=count, slave=self.slave_id)
                 except TypeError:
-                    response = self.client.read_holding_registers(address=start_address, count=count)
+                    try:
+                        response = self.client.read_holding_registers(address=start_address, count=count, unit=self.slave_id)
+                    except TypeError:
+                        response = self.client.read_holding_registers(address=start_address, count=count)
             if hasattr(response, "isError") and callable(response.isError) and response.isError():
                 # Same classification as the input path (#515): an exception code means
                 # the inverter answered.
