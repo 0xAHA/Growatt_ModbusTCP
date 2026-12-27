@@ -4,6 +4,41 @@
 
 ---
 
+## v2.0.10
+
+Stable. Promoted from the pre-releases below (b1, b2), plus the changes listed here.
+
+Issues: #517, #519, #524, #530, #532, #533
+
+- **TCP: every request now goes to the configured device ID** (#533). On Home Assistant's
+  pymodbus, holding-register reads and multi-register writes went to device ID 1. If your
+  inverter uses another ID, controls and identification read nothing, and with two
+  inverters on one gateway a write meant for one could reach the other. Affects TCP
+  connections with a device ID other than 1. A request is now never sent without the ID.
+  Thanks @kd7rjhjfnm-cyber for the report and @Rohit-girish-Belagali for the fix.
+- **SPH-TL3: new EPS device** for the backup (EPS / UPS) port, input 1067-1079 (#519):
+  voltage, current and apparent power per phase, total power and EPS Active. EPS Frequency
+  shows unknown while on-grid, where it reads 0; it has not yet been read off-grid. Thanks
+  @RcRaCk2k.
+- **MOD TL3-XH/HU: new Battery Min Cell Temperature** (input 3193) (#517). No app shows a
+  minimum to check it against; it is mapped from five readings where the average sat at the
+  midpoint of the maximum and this register. Unknown while the BMS sleeps. Thanks
+  @TheSimmayor.
+- **MIN TL-XH2: new Static Active Power Limit control** (VPP 30154) (#524), disabled by
+  default. It limits output through the port labelled RS485, where Max Output Power Rate
+  is not answered, and only while Control Authority is Enabled. Set Control Authority back
+  to Disabled afterwards: while it is on, the inverter's time-of-use schedule is not in
+  effect. Thanks @mzurhorst.
+- Everything in v2.0.10-b1 and b2 below: SPF/SPE battery power and current (#530,
+  confirmed), MIN TL-XH2 Max Output Power Rate (#524), and the VPP controls on SPH/SPM HU
+  (#532, not yet tested on HU hardware).
+
+New entities on upgrade: EPS device (SPH-TL3), Battery Min Cell Temperature (MOD/MID
+TL3-XH and TL3-HU), Static Active Power Limit (MIN TL-XH2, disabled by default), and the
+b1/b2 controls.
+
+---
+
 ## v2.0.10-b2
 
 Pre-release. Issues: #532
