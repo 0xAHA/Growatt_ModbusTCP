@@ -4,6 +4,28 @@
 
 ---
 
+## v2.0.11
+
+Stable. Fixes a battery regression in v2.0.10 on WIT inverters; update if you are on
+v2.0.10 or v2.0.10-b1/b2.
+
+Issues: #525, #535, #536
+
+- **WIT: battery sensors work again** (#535, #536). On v2.0.10, a WIT that had a battery
+  power scale saved from an earlier session ignored its battery registers for the whole
+  session. Battery power switched sign from poll to poll, Battery Temperature read 0.0, and
+  the battery charge and discharge counters stopped. The counters carry on from the
+  inverter's own totals after updating; the history for the affected days is not
+  recovered. Thanks @Irming1109 for tracing it, and @emilsundstrom83-spec for the report.
+- **MID TL3-X: new PV1-PV3 Energy Today and Energy Total** from input 59-70 (#525),
+  disabled by default, as on the MOD TL3-X. On the reporter's unit the three totals add up
+  exactly to the inverter's PV total. The models page now lists 3 PV inputs for the MID
+  15-25 kW. Thanks @alexisml.
+
+New entities on upgrade: PV1-PV3 Energy Today / Total on MID TL3-X (disabled by default).
+
+---
+
 ## v2.0.10
 
 Stable. Promoted from the pre-releases below (b1, b2), plus the changes listed here.
