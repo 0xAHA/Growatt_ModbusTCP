@@ -1583,7 +1583,7 @@ sleep both disabled. Which change caused that is not established.
 | 3167 | FaultCode | Storage device fault code | — | |
 | 3168 | WarnCode | Storage device warning code | — | |
 | 3169 | Vbat | Battery voltage | 0.01V | **Note:** spec says 0.01V; MOD TL3-XH hardware uses 0.1V scale (corrected in v0.8.0) |
-| 3170 | Ibat | Battery current | 0.1A | |
+| 3170 | Ibat | Battery current | 0.1A | **Note:** on WIT the sign is the VPP one (positive = charging), opposite to 8035; the WIT profile reads it with -0.1 ([#536](https://github.com/0xAHA/Growatt_ModbusTCP/issues/536)) |
 | 3171 | SOC | State of charge | 1% | |
 | 3172 | Vbus1 | Total BUS voltage | 0.1V | |
 | 3173 | Vbus2 | Upper BUS voltage | 0.1V | |

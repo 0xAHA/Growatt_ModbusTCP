@@ -153,7 +153,13 @@ WIT_4000_15000TL3 = {
         # Used as last-resort source when VPP register 31215 reports 0 and 8035 is unavailable.
         # Note: 3169 uses 0.01 V scale (differs from 8034's 0.1 V scale).
         3169: {'name': 'battery_voltage_3k', 'scale': 0.01, 'unit': 'V', 'desc': 'Vbat fallback (3k range, 0.01V scale)'},
-        3170: {'name': 'battery_current_3k', 'scale': 0.1,  'unit': 'A', 'signed': True, 'desc': 'Ibat fallback (3k range)'},
+        # 3170 carries the VPP sign on WIT (positive = charging), opposite to 8035 and to the
+        # integration. A WIT 4-15kW (YEAA06060301) discharging at 4.2 kW read 8035 = +803,
+        # 31215/31216 = -794 (VPP sign) and 3170 = -795; while charging, battery current
+        # showed +159.9 A, which only 3170 could supply. Read with +0.1 it won the
+        # largest-value choice on some polls and flipped battery current (#536). -0.1 puts it
+        # on the same sign as the other two candidates, as 31216 already is.
+        3170: {'name': 'battery_current_3k', 'scale': -0.1, 'unit': 'A', 'signed': True, 'desc': 'Ibat fallback (3k range, VPP sign: negated)'},
         3171: {'name': 'battery_soc_3k',     'scale': 1,    'unit': '%', 'desc': 'SOC fallback (3k range)'},
 
         # BMS "average" cell temperature (#517). On a WIT 15K-HU (DTC 5603) with two JK BMS
