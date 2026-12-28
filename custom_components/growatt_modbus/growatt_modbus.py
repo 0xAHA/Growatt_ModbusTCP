@@ -2853,7 +2853,18 @@ class GrowattModbus:
         careful must not be able to break the reading itself.
         """
         try:
-            addr = self._find_register_by_name_with_fallback('battery_power_low')
+            # Must not choose the battery register range. Before the first poll the
+            # register cache is empty, and range detection would score nothing and
+            # latch 'fallback' for the whole session. restore_battery_power_scale() runs
+            # at setup, before any read, and reaches here through
+            # _battery_scale_detection_applies(): on the WIT that hid every 31xxx battery
+            # register - battery power fell back to V x I with an unstable sign, and
+            # battery temperature and the charge/discharge counters stopped (#535, #536).
+            if self._battery_range_detected:
+                addr = self._find_register_by_name_with_fallback('battery_power_low')
+            else:
+                candidates = self._find_all_registers_by_name('battery_power_low')
+                addr = candidates[0] if candidates else None
             if addr is None:
                 return None
             register_map = getattr(self, 'register_map', None) or {}
@@ -5598,6 +5609,12 @@ class GrowattModbus:
             self._battery_range_detected = True
             logger.debug("Battery register range: legacy (0-999) — offgrid_protocol=True")
             return 'legacy'
+
+        # Nothing has been read yet, so there is nothing to score. Deciding now would
+        # latch 'fallback' for the session on an empty cache (#536). Answer 'unknown'
+        # without latching; the first real poll decides.
+        if not self._register_cache:
+            return 'unknown'
 
         # Key sensors to check for valid data (non-zero indicates active range)
         # Include both naming conventions: battery_*_today_low (most profiles) and
