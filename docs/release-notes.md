@@ -18,7 +18,7 @@ Release notes are published on GitHub, where they are written as part of each re
 
 </div>
 
-Home Assistant also shows the notes for a pending update in **Settings → Devices & Services → HACS** before you install it.
+Home Assistant also shows the notes for a pending update before you install it.
 
 ---
 

@@ -1,6 +1,6 @@
 # Growatt Modbus Integration
 
-![HACS Badge](https://img.shields.io/badge/HACS-Custom-orange.svg)
+![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg)
 [![Version](https://img.shields.io/github/v/release/0xAHA/Growatt_ModbusTCP?label=Version&color=blue)](https://github.com/0xAHA/Growatt_ModbusTCP/releases/latest)
 [![Installations](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.growatt_modbus.total&label=Installations&color=41BDF5&logo=home-assistant&logoColor=white&cacheSeconds=21600)](https://analytics.home-assistant.io/#integrations)
 [![GitHub Issues](https://img.shields.io/github/issues/0xAHA/Growatt_ModbusTCP.svg)](https://github.com/0xAHA/Growatt_ModbusTCP/issues)
@@ -42,15 +42,13 @@ The integration polls your inverter directly over Modbus — the same protocol t
 - A RS485-to-TCP adapter (e.g. Waveshare, USR-W630, EW11) **or** a RS485-to-USB cable
 - Your inverter's Modbus slave ID (usually `1` — check the inverter display)
 
-### HACS (Recommended)
+### Home Assistant Marketplace (Recommended)
 
-[![Install via HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=0xAHA&repository=Growatt_ModbusTCP&category=integration)
+[![Open in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=0xAHA&repository=Growatt_ModbusTCP&category=integration)
 
-1. Open **HACS** → **⋮ menu** → **Custom repositories**
-2. Add `https://github.com/0xAHA/Growatt_ModbusTCP`, category: **Integration**
-3. Search **"Growatt Modbus"** in HACS → **Download**
-4. **Restart Home Assistant**
-5. **Settings** → **Devices & Services** → **Add Integration** → search **"Growatt Modbus"**
+Open the integration's page in the Home Assistant Marketplace with the button above and click **Install**, then restart Home Assistant.
+
+Then add it under **Settings** → **Devices & Services** → **Add Integration** → search **"Growatt Modbus"**.
 
 ### Manual
 

@@ -29,7 +29,7 @@ The **Universal Register Scanner** action:
 
 ### Step 1: Install and add a device
 
-1. **Install** through HACS, or extract a release to `/config/custom_components/growatt_modbus/`
+1. **Install** from the Home Assistant Marketplace, or extract a release to `/config/custom_components/growatt_modbus/`
 2. **Restart** Home Assistant
 3. **Add your inverter** under Settings -> Devices & Services -> Add Integration
 

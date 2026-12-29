@@ -59,7 +59,7 @@
   <!-- Arrow 3 -->
   <line x1="640" y1="85" x2="681" y2="85" stroke="#94A3B8" stroke-width="1.5"/>
   <polygon points="677,81 686,85 677,89" fill="#94A3B8"/>
-  <text x="660" y="78" text-anchor="middle" font-size="9" fill="#64748B">HACS /</text>
+  <text x="660" y="78" text-anchor="middle" font-size="7.5" fill="#64748B">Marketplace /</text>
   <text x="660" y="100" text-anchor="middle" font-size="9" fill="#64748B">manual</text>
 
   <!-- Box 4: Integration -->
