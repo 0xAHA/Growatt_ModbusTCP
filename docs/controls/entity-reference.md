@@ -890,7 +890,7 @@ both units checked, so **Battery Module Rated Capacity** isn't offered there
 ([#507](https://github.com/0xAHA/Growatt_ModbusTCP/issues/507)).
 
 **Battery Max Charge Power** and **Battery Max Discharge Power** (MOD/MID TL3-XH and WIT
-4-15K, from v2.0.8) show the most the inverter currently allows the battery to take or give,
+4-15K from v2.0.8; SPH/SPM TL-HU from the next release) show the most the inverter currently allows the battery to take or give,
 from VPP input 31210-31213. They are **limits, not the power flowing**. They move with the
 battery's state: one MOD read 2000 W and later 1150 W. Compare them with Battery Power to see
 whether the battery, rather than your command, is what's holding charging back. Where the
@@ -903,6 +903,11 @@ charge setpoint, or between PV and grid charging
 ([#507](https://github.com/0xAHA/Growatt_ModbusTCP/issues/507)). So on that system they are
 current limits expressed as power. Other batteries may report different currents, and what
 sets the current (BMS, temperature, SOC) hasn't been tested.
+
+On an SPM 6000TL-HU they followed the Max Charge and Max Discharge current set on the
+inverter's display, times battery voltage: 40 A at 53.0 V read 2120 W, and charging then held
+at about that power ([#537](https://github.com/0xAHA/Growatt_ModbusTCP/issues/537)). So on the
+HU they're a way to check those two display settings from Home Assistant.
 
 **Battery Average Cell Temperature**, **Battery Max Cell Temperature** and **Battery Min Cell
 Temperature** (MOD/MID TL3-XH and TL3-HU) are the battery's own cell temperatures from the

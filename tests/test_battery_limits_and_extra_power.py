@@ -101,7 +101,10 @@ def test_failed_read_is_unknown_not_zero():
 @pytest.mark.parametrize("key", sorted(_dp.INVERTER_PROFILES))
 def test_limit_sensors_offered_only_where_confirmed(key):
     profile = _dp.INVERTER_PROFILES[key]
-    confirmed = profile.get("register_map") in ("WIT_4000_15000TL3", "MOD_6000_15000TL3_XH")
+    confirmed = profile.get("register_map") in (
+        "WIT_4000_15000TL3", "MOD_6000_15000TL3_XH",
+        "SPH_8000_10000_HU",  # SPM 6000TL-HU, two readings at different settings (#537)
+    )
     offered = LIMITS & profile["sensors"]
     assert offered == (LIMITS if confirmed else set()), key
 

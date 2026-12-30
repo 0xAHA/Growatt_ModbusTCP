@@ -441,8 +441,9 @@ WIT_BATTERY_PACK_SENSORS: Set[str] = {
 }
 
 # Maximum allowable battery charge / discharge power, VPP input 31210-31213 (#507). Read with
-# sensible values on WIT 4-15K (#507, #226) and MOD/MID TL3-XH (#228, #240, #245). Not
-# offered on the WIT XHU, whose map inherits the registers but which nobody has read.
+# sensible values on WIT 4-15K (#507, #226), MOD/MID TL3-XH (#228, #240, #245) and an SPM
+# 6000TL-HU (#537). Not offered on the WIT XHU, whose map inherits the registers but which
+# nobody has read.
 BATTERY_LIMIT_SENSORS: Set[str] = {
     "battery_max_charge_power",
     "battery_max_discharge_power",
@@ -870,7 +871,8 @@ INVERTER_PROFILES = {
         # not be enough - battery_current is a GrowattData field, so the sensor would be
         # created anyway and publish its 0.0 default as a measurement (CLAUDE.md rule 6).
         # The sensor set is the only hard filter.
-        "sensors": (HYBRID_1P_SENSORS | PV3_SENSORS | BMS_SENSORS | SPH_HU_CT_SENSORS) - {"battery_current"},
+        "sensors": (HYBRID_1P_SENSORS | PV3_SENSORS | BMS_SENSORS | SPH_HU_CT_SENSORS
+                    | BATTERY_LIMIT_SENSORS) - {"battery_current"},
     },
 
     # SPH V2.01 VPP Protocol

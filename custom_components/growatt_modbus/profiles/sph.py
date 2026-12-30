@@ -897,6 +897,18 @@ SPH_8000_10000_HU = {
         1111: {'name': 'bms_battery_count', 'scale': 1, 'unit': '', 'desc': 'Number of batteries'},
         1119: {'name': 'bms_max_soc', 'scale': 1, 'unit': '%', 'desc': 'Parallel maximum SOC'},
         1120: {'name': 'bms_min_soc', 'scale': 1, 'unit': '%', 'desc': 'Parallel minimum SOC'},
+
+        # Maximum allowable battery charge / discharge power, VPP input 31210-31213 (0.1 W).
+        # An SPM 6000TL-HU (DTC 21309, UL2.61) at 53.0 V followed the display's current
+        # limits times battery voltage: Max Charge 11 -> 40 A read 583 -> 2120 W, Max
+        # Discharge 140 -> 100 A read 7420 -> 5300 W, and overnight charging held at
+        # 2129-2168 W (#537). HU units without the VPP input block fall into the optional
+        # 31000-range backoff. Not battery-range test sensors, so they cannot move the HU
+        # off its 1000-range battery registers.
+        31210: {'name': 'battery_max_charge_power_high', 'scale': 1, 'unit': '', 'pair': 31211},
+        31211: {'name': 'battery_max_charge_power_low', 'scale': 1, 'unit': '', 'pair': 31210, 'combined_scale': 0.1, 'combined_unit': 'W'},
+        31212: {'name': 'battery_max_discharge_power_high', 'scale': 1, 'unit': '', 'pair': 31213},
+        31213: {'name': 'battery_max_discharge_power_low', 'scale': 1, 'unit': '', 'pair': 31212, 'combined_scale': 0.1, 'combined_unit': 'W'},
     },
     'holding_registers': {
         # SPH HU uses different register architecture than SPH 7-10kW
