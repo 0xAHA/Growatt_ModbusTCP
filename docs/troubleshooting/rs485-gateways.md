@@ -98,6 +98,18 @@ Growatt's own dongle. It exposes a **local Modbus TCP server on port 502 while k
 
 If you see intermittent drops on an X2, raise **scan_interval** before suspecting anything else — 60 s or more, and longer again on WIT. A dedicated RS485 adapter is the answer if you want fast polling; the X2 is the answer if you want one device doing both jobs.
 
+**Inverter clock an hour out.** On one SPM 6000TL-HU with no plant bound yet, the inverter's
+clock went an hour behind local time within 40 minutes of being set, and time-of-use windows,
+which fire against that clock, started an hour late. With the X2's internet access blocked at
+the router and the clock then set on the display, it stayed within seconds for 24 hours and
+the TOU window started on time. Whether the offset comes from Growatt's servers or from a time
+server with a default time zone isn't known; the block stops both. Local Modbus TCP kept working. The cost is no
+cloud or ShinePhone for that logger, and changing the clock yourself for summer time. The X2
+has separate Wi-Fi and Ethernet MAC addresses, so block both. Router examples are in
+[#537](https://github.com/0xAHA/Growatt_ModbusTCP/issues/537). Writing the clock from Home
+Assistant on a schedule instead doesn't work: the X2 overwrites it, and each write uses an
+EEPROM cycle.
+
 Working setups reported in [#309](https://github.com/0xAHA/Growatt_ModbusTCP/issues/309) (after two third-party adapters were ruled out) and [#336](https://github.com/0xAHA/Growatt_ModbusTCP/issues/336) on MOD/MID XH.
 
 ### ⚠️ PUSR / ShineWiFi-class serial bridges — replay stale frames
