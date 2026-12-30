@@ -4,6 +4,24 @@
 
 ---
 
+## v2.0.12-b1
+
+Pre-release. Issues: #536, #537
+
+- **WIT: Battery Current no longer flips sign** (#536). Input 3170 counts charging as
+  positive on WIT, the opposite of the other two battery current registers, and on polls
+  where it read largest Battery Current showed the wrong sign. It is now read with the same
+  sign as the others. Battery Power was not affected. Measured on one WIT 4-15kW firmware
+  (YEAA06060301), charging and discharging. Thanks @Irming1109.
+- **SPH/SPM TL-HU: Battery Max Charge Power and Battery Max Discharge Power** from input
+  31210-31213 (#537). On an SPM 6000TL-HU they follow the Max Charge and Max Discharge
+  current set on the display, times battery voltage, so they let you check those settings
+  from Home Assistant. An HU that does not answer these registers shows them as unknown.
+  Thanks @joyshmitz.
+
+New entities on upgrade: Battery Max Charge Power and Battery Max Discharge Power on
+SPH/SPM TL-HU.
+
 ## v2.0.11
 
 Stable. Fixes a battery regression in v2.0.10 on WIT inverters; update if you are on
