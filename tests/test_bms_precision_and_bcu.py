@@ -40,7 +40,7 @@ def _definition(key):
 
 
 @pytest.mark.parametrize("key, places", [("bms_max_cell_volt", 3), ("bms_min_cell_volt", 3),
-                                         ("bms_constant_volt", 2)])
+                                         ("bms_constant_volt", 2), ("battery_voltage", 2)])
 def test_the_definitions_ask_for_their_precision(key, places):
     assert ast.literal_eval(_definition(key)["precision"]) == places
 
