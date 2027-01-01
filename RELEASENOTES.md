@@ -4,6 +4,18 @@
 
 ---
 
+## v2.0.12
+
+Stable. Promoted from v2.0.12-b1 below, plus the change listed here. Both b1 fixes are
+confirmed on hardware: WIT Battery Current by @Irming1109 and the SPH/SPM TL-HU battery
+limits by @joyshmitz.
+
+Pull request: #538
+
+- **Battery Voltage shows two decimals** (#538). SPF, MOD TL3-XH and some MIN TL-XH read
+  battery voltage in 0.01 V, but the sensor rounded it to 0.1 V. Models that read it in
+  0.1 V now show a trailing zero (52.50 V); the value is unchanged. Thanks @nortonsk.
+
 ## v2.0.12-b1
 
 Pre-release. Issues: #536, #537
