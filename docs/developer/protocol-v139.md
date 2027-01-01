@@ -755,6 +755,24 @@ the test unless stated.
 After switching SYN on and the inverter off and on, the portal showed backup and battery
 sleep both disabled. Which change caused that is not established.
 
+## Observed, not documented: extended TOU on MID/MOD TL3-XH with VPP V2.05
+
+Neither register range below is in V1.39 or any other Growatt document we have. Both were
+found in scans ([#539](https://github.com/0xAHA/Growatt_ModbusTCP/issues/539), from the
+scans in [#485](https://github.com/0xAHA/Growatt_ModbusTCP/issues/485)).
+
+**Holding 3332-3340**, one register per TOU slot, slot 1 first. Bits 7-10 are the mode:
+0 Load First, 1 Battery First, 2 Grid First, 4 Idle Charge, 6 Idle. Bits 0-6 are the
+weekdays, with Monday as bit 0, and no weekday bits means daily. On a MID 25KTL3-XH at VPP
+V2.05, slots 2-5 decoded to exactly the schedule recorded from the web UI at the time of
+the scan, including Idle Charge on Wednesday, Idle on Saturday and Grid First Fri-Sun,
+and slot 1 agreed with its legacy registers. The legacy slot registers 3038-3059 still hold the enable bit and the times, but show Idle
+and Idle Charge as Load First. Writes to 3332-3340 have not been tested.
+
+**Holding 3069** read 309 (0x0135) on both V2.05 units seen and 53 (0x0035) on a V2.02
+unit. Growatt's web front end reportedly tests bits 8-10 of it for extended TOU support.
+That fits both readings, but is not confirmed.
+
 ## Input Registers
 
 > All input registers are read-only (R) unless noted. Unit values are resolution (e.g. 0.1V means 1 LSB = 0.1 V).

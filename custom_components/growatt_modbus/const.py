@@ -1797,6 +1797,46 @@ TOU_LOCKED_MESSAGE = (
 )
 
 
+# Extended TOU schedule on firmware reporting VPP V2.05: holding 3332-3340, one register
+# per slot, slot 1 first (#539). Not in any Growatt document we have. The layout was read
+# from a scan taken while the web-UI schedule was recorded (#485): four slots with
+# different modes and weekdays all decoded to what the web UI showed. Bits 7-10 are the
+# mode, bits 0-6 the weekdays with Monday as bit 0, and no weekday bits means daily.
+# Writes are untested, so the integration only reads it.
+MOD_TOU_EXTENDED_BASE = 3332
+MOD_TOU_EXTENDED_MODES = {
+    0: "Load First",
+    1: "Battery First",
+    2: "Grid First",
+    4: "Idle Charge",
+    6: "Idle",
+}
+MOD_TOU_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def decode_mod_tou_schedule(start_raw, end_raw, extended_raw) -> "dict | None":
+    """One TOU slot on V2.05 firmware, from its legacy pair and its extended register.
+
+    The legacy start register (3038, 3040, ...) still carries the enable bit and the
+    times; its priority bits show the new modes as Load First, so the mode comes from the
+    extended register instead (#485, #539). None when the extended register was not read.
+    """
+    if extended_raw is None or start_raw is None or end_raw is None:
+        return None
+    start_raw, end_raw, extended_raw = int(start_raw), int(end_raw), int(extended_raw)
+    mode = (extended_raw >> 7) & 0x0F
+    mask = extended_raw & 0x7F
+    days = [day for bit, day in enumerate(MOD_TOU_WEEKDAYS) if mask >> bit & 1]
+    return {
+        "mode": MOD_TOU_EXTENDED_MODES.get(mode, f"Unknown ({mode})"),
+        "enabled": bool(start_raw >> 15 & 1),
+        "start": f"{(start_raw >> 8) & 0x1F:02d}:{start_raw & 0xFF:02d}",
+        "end": f"{(end_raw >> 8) & 0x1F:02d}:{end_raw & 0xFF:02d}",
+        "days": ", ".join(days) if days else "Daily",
+        "raw": f"0x{extended_raw:04X}",
+    }
+
+
 def decode_bcu_version(registers) -> "str | None":
     """Battery control unit software version from VPP holding 30074-30076, e.g. "QAAb-3010".
 

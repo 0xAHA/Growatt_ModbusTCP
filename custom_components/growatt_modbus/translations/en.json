@@ -774,6 +774,9 @@
       "inverter_clock": {
         "name": "Inverter Clock"
       },
+      "mod_tou_schedule": {
+        "name": "TOU Period {period} Schedule"
+      },
       "vpp_control_state": {
         "name": "VPP Control State",
         "state": {

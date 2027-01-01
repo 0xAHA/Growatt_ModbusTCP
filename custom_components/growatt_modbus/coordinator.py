@@ -344,6 +344,11 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
         self._onoff_register: int | None = None
         self._onoff_raw: int | None = None
 
+        # Extended TOU schedule (holding 3332-3340) on V2.05 firmware, for the read-only
+        # TOU Period Schedule sensors (#539). Same opt-in: read only once one asks.
+        self._tou_schedule_wanted: bool = False
+        self._tou_extended_raw: list[int] | None = None
+
         # Profile re-check (#405). Detection runs once, in the config flow, and is never
         # revisited - so one failed read of register 30000 at setup strands an inverter
         # on a lesser profile permanently, with nothing telling the owner. Checked once
@@ -397,6 +402,29 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
         except Exception as err:
             _LOGGER.debug("Could not read on/off register this poll: %s", err)
             self._onoff_raw = None
+
+    def enable_tou_schedule_polling(self) -> None:
+        """Start reading holding 3332-3340 each poll. Called by the TOU schedule sensors."""
+        self._tou_schedule_wanted = True
+
+    @property
+    def tou_extended_raw(self) -> list[int] | None:
+        """Holding 3332-3340 as of the last poll; None until requested or when unreadable."""
+        return self._tou_extended_raw
+
+    @property
+    def vpp_protocol_raw(self) -> int | None:
+        """Holding 30099 as last read or persisted; None while not yet known."""
+        raw = self._vpp_protocol_raw
+        return raw if isinstance(raw, int) else None
+
+    def _refresh_tou_schedule(self) -> None:
+        """Read the extended TOU registers into _tou_extended_raw. Runs in the executor."""
+        if not self._tou_schedule_wanted:
+            return
+        from .const import MOD_TOU_EXTENDED_BASE
+        regs = self._read_holding(MOD_TOU_EXTENDED_BASE, 9)
+        self._tou_extended_raw = [int(r) for r in regs] if regs and len(regs) >= 9 else None
 
     def _recheck_profile_against_dtc(self) -> None:
         """Re-read the device type code and check it agrees with the profile in use.
@@ -1829,6 +1857,7 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
                     self._read_device_identification()
                 self._refresh_inverter_clock()
                 self._refresh_onoff()
+                self._refresh_tou_schedule()
                 self._recheck_profile_against_dtc()
 
             time.sleep(inter_slave_delay)
@@ -1986,6 +2015,7 @@ class GrowattModbusCoordinator(DataUpdateCoordinator[GrowattData]):
                 # Before the disconnect - this path closes the socket on its way out.
                 self._refresh_inverter_clock()
                 self._refresh_onoff()
+                self._refresh_tou_schedule()
                 self._recheck_profile_against_dtc()
                 self._client.disconnect()
                 return data

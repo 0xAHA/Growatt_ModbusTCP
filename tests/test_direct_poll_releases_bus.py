@@ -119,6 +119,9 @@ class _Coordinator:
     def _refresh_onoff(self):
         pass
 
+    def _refresh_tou_schedule(self):
+        pass
+
     def _recheck_profile_against_dtc(self):
         pass
 

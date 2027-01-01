@@ -655,6 +655,8 @@ See [WIT Control Guide](wit-guide.md) for full protocol documentation.
 
 The Time Period controls are not offered on firmware reporting VPP V2.05 or later, where Growatt's app owns the schedule and Modbus writes revert ([#485](https://github.com/0xAHA/Growatt_ModbusTCP/issues/485), see [Battery & Scheduling](battery-scheduling.md)).
 
+**Sensor, VPP V2.05 firmware only:** TOU Period 1-9 Schedule (from the next release), read-only. The state is the slot's mode (Load First, Battery First, Grid First, Idle Charge or Idle), from holding 3332-3340. Attributes give `enabled`, `start`, `end` and `days` (Daily, or the weekdays). The registers are not in Growatt's documentation; the layout was checked against one scan and the web UI ([#539](https://github.com/0xAHA/Growatt_ModbusTCP/issues/539)).
+
 !!! warning "Two charge-stop settings, and they are not the same"
     **Charge Stopped SOC** (3048) applies to charging from any source. **Grid Charge
     Stopped SOC** (3312) applies only to charging from the grid, and the lower of the two

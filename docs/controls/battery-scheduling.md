@@ -65,6 +65,12 @@ your hardware will save significant debugging time.
     updating, the controls may show as unavailable until the inverter has been identified;
     after the next restart they are removed.
 
+    **From the next release, the schedule is shown read-only** on that firmware: nine
+    **TOU Period 1-9 Schedule** sensors on the Battery device. Each shows the slot's mode,
+    including Idle and Idle Charge, with its times, enable state and weekdays as attributes.
+    They read holding 3332-3340, which Growatt does not document
+    ([#539](https://github.com/0xAHA/Growatt_ModbusTCP/issues/539)).
+
 ### How TOU Works on MOD GEN4
 
 The MOD GEN4 inverter uses a 9-slot time-of-use schedule stored in holding registers

@@ -36,6 +36,9 @@ from .const import (
     PROFILE_STATUS_MAP,
     VPP_CONTROL_STATES,
     vpp_control_state_from_registers,
+    DEVICE_TYPE_BATTERY,
+    MOD_TOU_PERIODS,
+    decode_mod_tou_schedule,
 )
 from .coordinator import GrowattModbusCoordinator
 from .entity import GrowattEntity
@@ -1922,6 +1925,14 @@ async def async_setup_entry(
     if all(register in holding for register in (30100, 30407, 30409)):
         entities.append(GrowattVppControlStateSensor(coordinator, config_entry))
 
+    # Read-only TOU schedule on firmware that withdrew the TOU controls (#539). Only once
+    # 30099 says V2.05: at a first setup it is not known yet, so wait for identification.
+    if 3038 in holding:
+        if coordinator.tou_legacy_locked:
+            entities.extend(_tou_schedule_sensors(coordinator, config_entry))
+        elif coordinator.vpp_protocol_raw is None:
+            _defer_tou_schedule_sensors(coordinator, config_entry, async_add_entities)
+
     _LOGGER.info("Created %d sensors for %s", len(entities), inverter_series)
     async_add_entities(entities)
 
@@ -1994,6 +2005,101 @@ async def async_setup_entry(
 
         _remove_listener = coordinator.async_add_listener(_async_check_deferred_sensors)
         config_entry.async_on_unload(_remove_listener_once)
+
+
+def _tou_schedule_sensors(coordinator, config_entry) -> list:
+    return [GrowattModTouScheduleSensor(coordinator, config_entry, period_def)
+            for period_def in MOD_TOU_PERIODS]
+
+
+def _defer_tou_schedule_sensors(coordinator, config_entry, async_add_entities) -> None:
+    """Add the TOU schedule sensors once identification shows V2.05 firmware (#539)."""
+    done = False
+
+    @callback
+    def _check() -> None:
+        nonlocal done
+        if done or coordinator.vpp_protocol_raw is None:
+            return
+        done = True
+        _remove()
+        if coordinator.tou_legacy_locked:
+            async_add_entities(_tou_schedule_sensors(coordinator, config_entry))
+
+    _remove = coordinator.async_add_listener(_check)
+
+    @callback
+    def _unload() -> None:
+        nonlocal done
+        if not done:
+            done = True
+            _remove()
+
+    config_entry.async_on_unload(_unload)
+
+
+class GrowattModTouScheduleSensor(GrowattEntity, SensorEntity):
+    """One TOU slot as the inverter holds it on VPP V2.05 firmware (#539).
+
+    On that firmware the TOU controls are withdrawn: writes to 3038-3059 revert, and the
+    new Idle / Idle Charge modes and weekday calendars read back as plain Load First
+    (#485). The mode and weekdays live in holding 3332-3340 instead, undocumented but
+    decoded from a scan checked against the web UI. Read-only: writes there are untested.
+    State is the mode; times, enable and weekdays are attributes.
+    """
+
+    _attr_icon = "mdi:calendar-clock"
+    _attr_translation_key = "mod_tou_schedule"
+
+    def __init__(self, coordinator, config_entry: ConfigEntry, period_def: dict) -> None:
+        """Initialise the sensor for one TOU slot."""
+        super().__init__(
+            coordinator,
+            config_entry,
+            unique_key=f"mod_tou_{period_def['period']}_schedule",
+            device_type=DEVICE_TYPE_BATTERY,
+        )
+        self._period = period_def["period"]
+        self._start_field = period_def["start_field"]
+        self._end_field = period_def["end_field"]
+        self._attr_translation_placeholders = {"period": str(self._period)}
+
+    async def async_added_to_hass(self) -> None:
+        """Ask the coordinator to start reading 3332-3340."""
+        await super().async_added_to_hass()
+        self.coordinator.enable_tou_schedule_polling()
+
+    def _decoded(self) -> dict | None:
+        extended = self.coordinator.tou_extended_raw
+        data = self.coordinator.data
+        if extended is None or data is None:
+            return None
+        return decode_mod_tou_schedule(
+            getattr(data, self._start_field, None),
+            getattr(data, self._end_field, None),
+            extended[self._period - 1],
+        )
+
+    @property
+    def available(self) -> bool:
+        """Unavailable until the registers have been read, never a guessed schedule."""
+        return (
+            self.coordinator.last_update_success
+            and self.coordinator.is_online
+            and self._decoded() is not None
+        )
+
+    @property
+    def native_value(self) -> str | None:
+        decoded = self._decoded()
+        return decoded["mode"] if decoded else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        decoded = self._decoded()
+        if not decoded:
+            return {}
+        return {key: decoded[key] for key in ("enabled", "start", "end", "days", "raw")}
 
 
 class GrowattVppControlStateSensor(GrowattEntity, SensorEntity):

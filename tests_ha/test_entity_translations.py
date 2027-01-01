@@ -30,6 +30,8 @@ STANDALONE_SENSORS = {
     "inverter_clock",
     # Derived from 30100/30407/30409 by GrowattVppControlStateSensor (#481)
     "vpp_control_state",
+    # One per TOU slot, from 3038-3059 and 3332-3340, by GrowattModTouScheduleSensor (#539)
+    "mod_tou_schedule",
 }
 
 
