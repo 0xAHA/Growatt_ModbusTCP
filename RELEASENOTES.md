@@ -4,6 +4,20 @@
 
 ---
 
+## v2.0.13-b1
+
+Pre-release. Issue: #539
+
+- **MID/MOD TL3-XH on VPP V2.05 firmware: new TOU Period 1-9 Schedule sensors**, read-only
+  (#539). On this firmware the TOU controls are not offered, because Modbus writes to them
+  revert. The sensors show each slot's mode, including Idle and Idle Charge, with its
+  times, enable state and weekdays as attributes. They read holding 3332-3340, which
+  Growatt does not document; the layout was checked against one scan and the web UI.
+  Thanks @larrybml for finding them, and @robintheander for the scans in #485.
+
+New entities on upgrade: TOU Period 1-9 Schedule, only on MID/MOD TL3-XH reporting VPP
+V2.05 (shown as Protocol 2.05 on the device page).
+
 ## v2.0.12
 
 Stable. Promoted from v2.0.12-b1 below, plus the change listed here. Both b1 fixes are
