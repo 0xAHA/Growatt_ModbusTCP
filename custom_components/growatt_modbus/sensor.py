@@ -697,6 +697,7 @@ SENSOR_DEFINITIONS = {
         "state_class": SensorStateClass.MEASUREMENT,
         "unit": UnitOfElectricPotential.VOLT,
         "attr": "battery_voltage",
+        "precision": 2,     # SPF input 17 is 0.01 V: 5555 = 55.55 V
     },
     "battery_current": {
         "name": "Battery Current",
